@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hmac
+import time
+
 import pandas as pd
 import streamlit as st
 
@@ -10,6 +13,31 @@ from garimpo.coletores import shopee, youtube
 from garimpo.palavras_chave import PALAVRAS_CHAVE_GRINGA
 
 st.set_page_config(page_title="Garimpeiro", page_icon="⛏️", layout="wide")
+
+
+def exigir_senha() -> None:
+    """Bloqueia o painel até digitarem a senha de APP_PASSWORD (Secrets / .env).
+
+    Sem APP_PASSWORD configurada, o painel abre direto (uso no computador).
+    """
+    senha_certa = config.chave("APP_PASSWORD")
+    if not senha_certa or st.session_state.get("autenticada"):
+        return
+
+    st.title("⛏️ Garimpeiro")
+    with st.form("entrar"):
+        senha = st.text_input("Senha", type="password")
+        entrou = st.form_submit_button("Entrar", use_container_width=True)
+    if entrou:
+        if hmac.compare_digest(senha.encode(), senha_certa.encode()):
+            st.session_state["autenticada"] = True
+            st.rerun()
+        time.sleep(2)  # atrasa tentativas repetidas
+        st.error("Senha incorreta.")
+    st.stop()
+
+
+exigir_senha()
 db.criar_tabelas()
 
 
