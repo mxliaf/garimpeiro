@@ -7,6 +7,9 @@
     python -m garimpo.virais importar data/garimpar/resultado.json
         Lê o resultado da análise e grava os produtos e a ligação vídeo → produto.
 
+    python -m garimpo.virais desativar CANAL_ID [CANAL_ID ...]
+        Para de acompanhar canais que não mostram produtos.
+
 Formato de resultado.json:
 {
   "produtos": [
@@ -69,6 +72,7 @@ def exportar(min_views: int = 100_000, limite: int = 60) -> Path:
         SELECT v.video_id, v.url, v.titulo, v.descricao, v.canal, c.pais, v.visualizacoes, v.miniatura
         FROM videos v LEFT JOIN canais c ON c.canal_id = v.canal_id
         WHERE v.produto_palpite IS NULL AND v.visualizacoes >= :min_views
+          AND COALESCE(c.ativo, 1) = 1
         ORDER BY v.visualizacoes DESC
         LIMIT :limite
         """,
@@ -149,6 +153,15 @@ def importar(caminho: str | Path) -> dict[str, int]:
     }
 
 
+def desativar_canais(canal_ids: list[str]) -> int:
+    """Para de acompanhar canais que não mostram produtos (comida, games, propaganda...)."""
+    if not canal_ids:
+        return 0
+    return db.executar(
+        "UPDATE canais SET ativo = 0 WHERE canal_id = :id", [{"id": c} for c in canal_ids]
+    )
+
+
 def ranking(min_views: int = 0, paises: list[str] | None = None) -> list[dict[str, Any]]:
     """Produtos virais somando os vídeos de cada um."""
     filtro_pais = ""
@@ -162,7 +175,7 @@ def ranking(min_views: int = 0, paises: list[str] | None = None) -> list[dict[st
         SELECT r.slug, r.nome, r.nome_en, r.nicho, r.termos_busca, r.descricao,
                COUNT(*) AS videos,
                COUNT(DISTINCT v.canal_id) AS canais,
-               SUM(v.visualizacoes) AS views_total,
+               CAST(SUM(v.visualizacoes) AS BIGINT) AS views_total,
                MAX(v.visualizacoes) AS views_max,
                MAX(v.publicado_em) AS ultimo_video
         FROM virais r
@@ -184,9 +197,13 @@ if __name__ == "__main__":
     exp.add_argument("--limite", type=int, default=60)
     imp = sub.add_parser("importar")
     imp.add_argument("arquivo")
+    des = sub.add_parser("desativar", help="para de acompanhar canais (ids separados por espaço)")
+    des.add_argument("canais", nargs="+")
     args = analisador.parse_args()
 
     if args.comando == "exportar":
         print(exportar(args.min_views, args.limite))
-    else:
+    elif args.comando == "importar":
         print(json.dumps(importar(args.arquivo), ensure_ascii=False))
+    else:
+        print(f"{desativar_canais(args.canais)} canal(is) desativado(s)")

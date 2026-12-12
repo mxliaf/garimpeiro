@@ -70,6 +70,16 @@ Todo vídeo de `pendentes.json` precisa aparecer em `videos` (com um slug ou `"-
 .venv/bin/python -m garimpo.virais importar data/garimpar/resultado.json
 ```
 
+## Etapa 4b — Desativar canais que não são de produtos
+
+Se um canal teve **todos** os vídeos do lote marcados `"-"` **e** os títulos mostram que ele é de outro assunto (comida, games, desafios, propaganda de marca, notícias, filmes), pare de acompanhá-lo:
+
+```bash
+.venv/bin/python -m garimpo.virais desativar CANAL_ID_1 CANAL_ID_2
+```
+
+Não desative canais de achados/compras que só tiveram um vídeo ruim. Na dúvida, mantenha. Conte quantos desativou no resumo.
+
 ## Etapa 5 — Resumo para a usuária
 
 Em poucas linhas:

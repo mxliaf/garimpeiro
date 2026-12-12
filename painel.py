@@ -70,6 +70,7 @@ def carregar_videos() -> pd.DataFrame:
         SELECT v.video_id, v.url, v.titulo, v.canal, c.pais, v.publicado_em, v.visualizacoes,
                v.curtidas, v.miniatura, v.palavra_chave, v.produto_palpite
         FROM videos v LEFT JOIN canais c ON c.canal_id = v.canal_id
+        WHERE COALESCE(c.ativo, 1) = 1
         ORDER BY v.visualizacoes DESC
         """
     )
