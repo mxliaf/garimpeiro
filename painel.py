@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import hmac
 import time
+from urllib.parse import quote_plus
 
 import pandas as pd
 import streamlit as st
 
-from garimpo import config, db, exemplos, nichos, nota
+from garimpo import config, db, exemplos, nichos, nota, virais
 from garimpo.coletores import shopee, youtube
 from garimpo.palavras_chave import PALAVRAS_CHAVE_GRINGA
 
@@ -27,7 +28,7 @@ def exigir_senha() -> None:
     st.title("⛏️ Garimpeiro")
     with st.form("entrar"):
         senha = st.text_input("Senha", type="password")
-        entrou = st.form_submit_button("Entrar", use_container_width=True)
+        entrou = st.form_submit_button("Entrar", width="stretch")
     if entrou:
         if hmac.compare_digest(senha.encode(), senha_certa.encode()):
             st.session_state["autenticada"] = True
@@ -62,9 +63,55 @@ def carregar_produtos() -> pd.DataFrame:
     return df
 
 
+@st.cache_data(ttl=300, show_spinner=False)
 def carregar_videos() -> pd.DataFrame:
-    linhas = db.consultar("SELECT * FROM videos ORDER BY visualizacoes DESC")
+    linhas = db.consultar(
+        """
+        SELECT v.video_id, v.url, v.titulo, v.canal, c.pais, v.publicado_em, v.visualizacoes,
+               v.curtidas, v.miniatura, v.palavra_chave, v.produto_palpite
+        FROM videos v LEFT JOIN canais c ON c.canal_id = v.canal_id
+        ORDER BY v.visualizacoes DESC
+        """
+    )
     return pd.DataFrame(linhas)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def carregar_ranking_virais() -> pd.DataFrame:
+    return pd.DataFrame(virais.ranking())
+
+
+def link_busca_shopee(termo: str) -> str:
+    return "https://shopee.com.br/search?keyword=" + quote_plus(termo)
+
+
+def cartao_viral(p: pd.Series, capa: str | None, video: str | None) -> None:
+    """Cartão de um produto que está viralizando lá fora."""
+    with st.container(border=True):
+        col_capa, col_info = st.columns([1, 3])
+        with col_capa:
+            if capa:
+                st.image(capa, width="stretch")
+            else:
+                st.markdown("## 🔥")
+        with col_info:
+            st.markdown(f"**{p['nome']}**")
+            extra = f" · _{p['nome_en']}_" if p.get("nome_en") else ""
+            st.caption(f"{p['nicho'] or 'Outros'}{extra}")
+            st.markdown(
+                f"👀 **{_formatar(p['views_total'], '{:,.0f}')}** views · "
+                f"🎬 {int(p['videos'])} vídeo(s) · 📺 {int(p['canais'])} canal(is)"
+            )
+            if p.get("descricao"):
+                st.caption(p["descricao"])
+        termos = [t.strip() for t in (p.get("termos_busca") or "").split("|") if t.strip()]
+        botoes = st.columns(2)
+        if video:
+            botoes[0].link_button("Ver vídeo", video, width="stretch")
+        if termos:
+            botoes[1].link_button("Procurar na Shopee", link_busca_shopee(termos[0]), width="stretch")
+        if len(termos) > 1:
+            st.caption("Outros termos: " + " · ".join(termos[1:]))
 
 
 def _formatar(valor, modelo: str, vazio: str = "—") -> str:
@@ -80,7 +127,7 @@ def cartao_produto(p: pd.Series) -> None:
     with st.container(border=True):
         foto, info = st.columns([1, 3])
         if isinstance(p["imagem"], str) and p["imagem"]:
-            foto.image(p["imagem"], use_container_width=True)
+            foto.image(p["imagem"], width="stretch")
         else:
             foto.markdown("### 📦")
         info.markdown(f"**{p['nome']}**")
@@ -95,11 +142,11 @@ def cartao_produto(p: pd.Series) -> None:
         )
         botoes = st.columns(3)
         if isinstance(p["link_produto"], str):
-            botoes[0].link_button("Abrir produto", p["link_produto"], use_container_width=True)
+            botoes[0].link_button("Abrir produto", p["link_produto"], width="stretch")
         if isinstance(p["painel_afiliado"], str):
-            botoes[1].link_button("Ver afiliados", p["painel_afiliado"], use_container_width=True)
+            botoes[1].link_button("Ver afiliados", p["painel_afiliado"], width="stretch")
         if isinstance(p["link_afiliado"], str):
-            botoes[2].link_button("Meu link", p["link_afiliado"], use_container_width=True)
+            botoes[2].link_button("Meu link", p["link_afiliado"], width="stretch")
 
 
 # ---------- barra lateral: chaves e coleta ----------
@@ -114,22 +161,33 @@ with st.sidebar:
 
     st.subheader("Coletar")
     dias = st.slider("Vídeos dos últimos (dias)", 3, 90, 30)
-    with st.expander(f"Palavras-chave da gringa"):
+    n_canais = db.consultar("SELECT COUNT(*) AS n FROM canais WHERE ativo = 1")[0]["n"]
+    st.caption(f"{n_canais} canais de produtos acompanhados. Atualizar gasta ~{max(n_canais, 1) * 2} unidades de cota.")
+    if st.button("Atualizar vídeos dos canais", disabled=not (config.youtube_api_key() and n_canais), width="stretch"):
+        barra = st.progress(0.0, text="Buscando vídeos...")
+        r = youtube.acompanhar_canais(dias=dias, ao_progredir=lambda f, t: barra.progress(f / t, text=f"{f} de {t} canais"))
+        barra.empty()
+        carregar_videos.clear()
+        st.success(f"{r['videos_gravados']} vídeos atualizados.")
+        for canal, erro in list(r["erros"].items())[:3]:
+            st.error(f"{canal}: {erro}")
+
+    with st.expander("Descobrir canais novos"):
         escolhidas = st.multiselect(
             "Palavras-chave", PALAVRAS_CHAVE_GRINGA, default=PALAVRAS_CHAVE_GRINGA, label_visibility="collapsed"
         )
-    st.caption(f"Gasta cerca de {len(escolhidas) * 100} das 10.000 unidades diárias grátis do YouTube.")
-    if st.button("Buscar virais no YouTube", disabled=not config.youtube_api_key(), use_container_width=True):
-        with st.spinner("Buscando no YouTube..."):
-            r = youtube.coletar(escolhidas, dias=dias)
-        st.success(f"{r['gravados']} vídeos gravados.")
-        for palavra, erro in r["erros"].items():
-            st.error(f"{palavra}: {erro}")
+        st.caption(f"Gasta ~{len(escolhidas) * 100} das 10.000 unidades diárias. Faça no máximo 1 vez por semana.")
+        if st.button("Descobrir canais", disabled=not config.youtube_api_key(), width="stretch"):
+            with st.spinner("Procurando canais de produtos..."):
+                r = youtube.descobrir_canais(escolhidas, dias=dias)
+            st.success(f"{r['canais_guardados']} canais com 50 mil+ inscritos guardados.")
+            for palavra, erro in list(r["erros"].items())[:3]:
+                st.error(f"{palavra}: {erro}")
 
     termo_shopee = st.text_input("Buscar na Shopee (vazio = mais vendidos em geral)")
     paginas = st.number_input("Páginas (50 produtos cada)", 1, 20, 2)
     pode_shopee = bool(config.shopee_app_id() and config.shopee_app_secret())
-    if st.button("Buscar produtos na Shopee", disabled=not pode_shopee, use_container_width=True):
+    if st.button("Buscar produtos na Shopee", disabled=not pode_shopee, width="stretch"):
         with st.spinner("Buscando na Shopee..."):
             r = shopee.coletar([termo_shopee] if termo_shopee.strip() else None, paginas=int(paginas))
         st.success(f"{r['gravados']} produtos gravados.")
@@ -137,9 +195,9 @@ with st.sidebar:
             st.error(f"{palavra}: {erro}")
 
     st.divider()
-    if st.button("Carregar exemplos", use_container_width=True):
+    if st.button("Carregar exemplos", width="stretch"):
         st.toast(f"{exemplos.carregar()} produtos de exemplo carregados.")
-    if st.button("Apagar exemplos", use_container_width=True):
+    if st.button("Apagar exemplos", width="stretch"):
         st.toast(f"{db.apagar_exemplos()} exemplos apagados.")
 
 
@@ -197,7 +255,7 @@ with aba_produtos:
             for _, p in resultado.head(mostrar).iterrows():
                 cartao_produto(p)
             if len(resultado) > mostrar:
-                if st.button(f"Mostrar mais ({len(resultado) - mostrar} restantes)", use_container_width=True):
+                if st.button(f"Mostrar mais ({len(resultado) - mostrar} restantes)", width="stretch"):
                     st.session_state["mostrar"] = mostrar + 20
                     st.rerun()
         else:
@@ -207,7 +265,7 @@ with aba_produtos:
                     "avaliacao", "videos_concorrentes", "link_produto", "painel_afiliado", "link_afiliado", "origem",
                 ]],
                 hide_index=True,
-                use_container_width=True,
+                width="stretch",
                 column_config={
                     "imagem": st.column_config.ImageColumn("Foto", width="small"),
                     "nome": st.column_config.TextColumn("Produto", width="large"),
@@ -233,34 +291,77 @@ with aba_produtos:
 with aba_virais:
     videos = carregar_videos()
     if videos.empty:
-        st.info("Nenhum vídeo ainda. Use **Buscar virais no YouTube** na barra lateral (precisa da chave do YouTube).")
+        st.info("Nenhum vídeo ainda. Use **Atualizar vídeos dos canais** na barra lateral (precisa da chave do YouTube).")
     else:
-        palavra = st.selectbox("Palavra-chave", ["(todas)", *sorted(videos["palavra_chave"].dropna().unique())])
-        if palavra != "(todas)":
-            videos = videos[videos["palavra_chave"] == palavra]
-        st.caption(f"{len(videos)} vídeos")
-        st.dataframe(
-            videos[["miniatura", "titulo", "visualizacoes", "curtidas", "canal", "publicado_em", "palavra_chave", "url"]],
-            hide_index=True,
-            use_container_width=True,
-            column_config={
-                "miniatura": st.column_config.ImageColumn("Capa", width="small"),
-                "titulo": st.column_config.TextColumn("Título", width="large"),
-                "visualizacoes": st.column_config.NumberColumn("Views", format="%d"),
-                "curtidas": st.column_config.NumberColumn("Curtidas", format="%d"),
-                "canal": "Canal",
-                "publicado_em": "Publicado",
-                "palavra_chave": "Palavra-chave",
-                "url": st.column_config.LinkColumn("Vídeo", display_text="assistir"),
-            },
-        )
+        visao = st.radio("Ver", ["Produtos virais", "Vídeos"], horizontal=True, label_visibility="collapsed")
+        paises_disponiveis = sorted(videos["pais"].fillna("?").unique())
+        with st.expander("Filtros", expanded=False):
+            paises = st.multiselect(
+                "País do canal", paises_disponiveis, placeholder="Todos",
+                help="IN = Índia, US = Estados Unidos, BR = Brasil, ? = canal não informa",
+            )
+            min_views = st.select_slider(
+                "Views mínimas por vídeo", [0, 10_000, 50_000, 100_000, 500_000, 1_000_000], value=100_000,
+                format_func=lambda v: _formatar(v, "{:,.0f}"),
+            )
+        filtrados = videos[videos["visualizacoes"].fillna(0) >= min_views]
+        if paises:
+            filtrados = filtrados[filtrados["pais"].fillna("?").isin(paises)]
+
+        if visao == "Produtos virais":
+            ligados = filtrados[filtrados["produto_palpite"].notna() & (filtrados["produto_palpite"] != virais.SEM_PRODUTO)]
+            ranking = carregar_ranking_virais()
+            if ranking.empty or ligados.empty:
+                pendentes = int(filtrados["produto_palpite"].isna().sum())
+                st.info(
+                    "Ainda não há produtos identificados com esses filtros. "
+                    f"{pendentes} vídeo(s) esperando análise: peça **/garimpar** no Claude Code."
+                )
+            else:
+                soma = (
+                    ligados.groupby("produto_palpite")
+                    .agg(views_total=("visualizacoes", "sum"), videos=("video_id", "count"), canais=("canal", "nunique"))
+                    .reset_index()
+                )
+                topo = ligados.sort_values("visualizacoes", ascending=False).drop_duplicates("produto_palpite")
+                topo = topo.set_index("produto_palpite")
+                tabela = ranking.drop(columns=["views_total", "videos", "canais", "views_max", "ultimo_video"]).merge(
+                    soma, left_on="slug", right_on="produto_palpite"
+                )
+                nichos_disp = sorted(tabela["nicho"].fillna("Outros").unique())
+                nicho = st.selectbox("Nicho", ["(todos)", *nichos_disp])
+                if nicho != "(todos)":
+                    tabela = tabela[tabela["nicho"].fillna("Outros") == nicho]
+                tabela = tabela.sort_values("views_total", ascending=False)
+                st.caption(f"{len(tabela)} produtos · {int(tabela['videos'].sum())} vídeos")
+                for _, p in tabela.iterrows():
+                    t = topo.loc[p["slug"]] if p["slug"] in topo.index else None
+                    cartao_viral(p, t["miniatura"] if t is not None else None, t["url"] if t is not None else None)
+        else:
+            st.caption(f"{len(filtrados)} vídeos (mostrando até 300)")
+            st.dataframe(
+                filtrados.head(300)[["miniatura", "titulo", "visualizacoes", "canal", "pais", "produto_palpite", "publicado_em", "url"]],
+                hide_index=True,
+                width="stretch",
+                column_config={
+                    "miniatura": st.column_config.ImageColumn("Capa", width="small"),
+                    "titulo": st.column_config.TextColumn("Título", width="large"),
+                    "visualizacoes": st.column_config.NumberColumn("Views", format="%d"),
+                    "canal": "Canal",
+                    "pais": "País",
+                    "produto_palpite": "Produto",
+                    "publicado_em": "Publicado",
+                    "url": st.column_config.LinkColumn("Vídeo", display_text="assistir"),
+                },
+            )
 
 with aba_ajuda:
     st.markdown(
         """
         ### Como usar
         1. Preencha as chaves no arquivo `.env` (passo a passo no `README.md`).
-        2. **Buscar virais no YouTube**: traz os Shorts mais vistos das palavras-chave da gringa.
+        2. **Atualizar vídeos dos canais**: traz os Shorts recentes dos canais de produtos da gringa.
+           Depois, no Claude Code, rode **/garimpar** para identificar os produtos dos vídeos.
         3. **Buscar produtos na Shopee**: traz produtos com preço, comissão, vendas e avaliação.
         4. Use os **filtros** para nichar e ordene pela **nota de oportunidade**.
         5. Clique em **ver afiliados** para conferir a concorrência no painel de afiliada da Shopee.

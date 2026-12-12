@@ -87,7 +87,34 @@ CREATE TABLE IF NOT EXISTS prompts (
     criado_em   TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS canais (
+    canal_id        TEXT PRIMARY KEY,
+    plataforma      TEXT NOT NULL DEFAULT 'youtube',
+    titulo          TEXT,
+    pais            TEXT,                       -- código do país (US, IN, BR...), quando o canal informa
+    inscritos       BIGINT,
+    palavra_chave   TEXT,                       -- palavra-chave que revelou o canal
+    playlist_envios TEXT,                       -- playlist com todos os vídeos enviados
+    ativo           INTEGER NOT NULL DEFAULT 1, -- 0 = não acompanhar mais
+    descoberto_em   TEXT NOT NULL,
+    verificado_em   TEXT
+);
+
+-- Produtos identificados nos vídeos virais (a skill /garimpar preenche).
+-- videos.produto_palpite guarda o "slug" do produto, ou '-' quando o vídeo não mostra um produto.
+CREATE TABLE IF NOT EXISTS virais (
+    slug            TEXT PRIMARY KEY,
+    nome            TEXT NOT NULL,              -- nome em português
+    nome_en         TEXT,                       -- nome em inglês (como aparece lá fora)
+    nicho           TEXT,
+    termos_busca    TEXT,                       -- termos para achar na Shopee, separados por barra vertical (|)
+    descricao       TEXT,                       -- o que é e o que faz, em uma frase
+    criado_em       TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_videos_produto ON videos(produto_id);
+CREATE INDEX IF NOT EXISTS idx_videos_palpite ON videos(produto_palpite);
+CREATE INDEX IF NOT EXISTS idx_videos_canal ON videos(canal_id);
 CREATE INDEX IF NOT EXISTS idx_produtos_nota ON produtos(nota DESC)
 """
 
@@ -186,6 +213,32 @@ def salvar_produtos(produtos: Iterable[dict[str, Any]]) -> int:
         with conectar() as c:
             c.execute(sql, linhas)
     return len(linhas)
+
+
+def salvar_canais(canais: Iterable[dict[str, Any]]) -> int:
+    """Insere canais novos ou atualiza os números dos que já existem (sem mexer em 'ativo')."""
+    sql = text(
+        """
+        INSERT INTO canais (canal_id, plataforma, titulo, pais, inscritos, palavra_chave, playlist_envios, descoberto_em)
+        VALUES (:canal_id, 'youtube', :titulo, :pais, :inscritos, :palavra_chave, :playlist_envios, :agora)
+        ON CONFLICT (canal_id) DO UPDATE SET
+            titulo = excluded.titulo,
+            pais = excluded.pais,
+            inscritos = excluded.inscritos,
+            playlist_envios = excluded.playlist_envios
+        """
+    )
+    linhas = [{**c, "agora": agora()} for c in canais]
+    if linhas:
+        with conectar() as c:
+            c.execute(sql, linhas)
+    return len(linhas)
+
+
+def executar(sql: str, parametros: dict[str, Any] | list[dict[str, Any]] | None = None) -> int:
+    """Roda um comando que altera dados. Devolve quantas linhas mudaram."""
+    with conectar() as c:
+        return c.execute(text(sql), parametros or {}).rowcount
 
 
 def consultar(sql: str, parametros: dict[str, Any] | None = None) -> list[dict[str, Any]]:
