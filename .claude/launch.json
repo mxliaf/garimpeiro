@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "painel",
+      "runtimeExecutable": ".venv/bin/streamlit",
+      "runtimeArgs": ["run", "painel.py", "--server.port", "8501", "--server.headless", "true", "--server.address", "localhost"],
+      "port": 8501
+    }
+  ]
+}

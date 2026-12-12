@@ -1,0 +1,13 @@
+[server]
+headless = true
+
+[browser]
+# não envia estatísticas de uso para o Streamlit
+gatherUsageStats = false
+
+[theme]
+base = "dark"
+
+[client]
+# esconde o botão "Deploy" e o menu de desenvolvedor
+toolbarMode = "minimal"

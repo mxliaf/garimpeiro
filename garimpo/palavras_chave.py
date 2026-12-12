@@ -1,0 +1,28 @@
+"""Palavras-chave usadas para garimpar produtos virais na gringa."""
+
+PALAVRAS_CHAVE_GRINGA: list[str] = [
+    "Amazon Finds",
+    "Amazon Gadgets",
+    "TikTok Made Me Buy It",
+    "TikTok Finds",
+    "Amazon Must Haves",
+    "TikTok Gadgets",
+    "Viral Products",
+    "Must Have Gadgets",
+    "Cool Gadgets",
+    "Best Amazon Finds",
+    "Home Gadgets",
+    "Kitchen Gadgets",
+    "Pet Gadgets",
+    "TikTok Shop Finds",
+    "Viral Product Finds",
+    "Products You Didn't Know You Needed",
+    "Things I Didn't Know I Needed",
+    "Products That Went Viral",
+    "Genius Gadgets",
+    "Problem Solving Products",
+    "Amazon Hidden Gems",
+    "TikTok Shop Must Haves",
+    "Worth The Hype Products",
+    "Things Worth Buying",
+]

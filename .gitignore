@@ -1,0 +1,13 @@
+# segredos
+.env
+
+# dados locais
+data/
+
+# ambiente Python
+.venv/
+__pycache__/
+*.pyc
+
+# repositório externo (REA), versionado à parte
+rea/
