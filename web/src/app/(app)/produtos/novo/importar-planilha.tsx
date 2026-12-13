@@ -1,10 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ClipboardEvent } from "react";
 import Link from "next/link";
-import { CircleCheck, Download, FileSpreadsheet, LoaderCircle, TriangleAlert, Upload } from "lucide-react";
+import { CircleCheck, ClipboardPaste, Download, FileSpreadsheet, LoaderCircle, TriangleAlert, Upload } from "lucide-react";
 import {
   CAMPOS,
+  CAMPOS_LINK,
+  lerColado,
   lerPlanilha,
   mapear,
   modeloCsv,
@@ -12,14 +14,14 @@ import {
   reconhecer,
   type Campo,
   type Mapa,
-  type Tabela,
+  type Planilha,
 } from "@/lib/planilha";
 import { importarProdutos, type ResultadoImportar } from "./acoes";
 
 const TAMANHO_LOTE = 50;
 const MAX_LINHAS = 5000;
 
-type Lida = { nome: string; tabela: Tabela; cabecalho: number; mapa: Mapa };
+type Lida = { nome: string; planilha: Planilha; cabecalho: number; mapa: Mapa };
 
 const letra = (i: number) => {
   let s = "";
@@ -35,21 +37,40 @@ export function ImportarPlanilha() {
   const [progresso, setProgresso] = useState<{ feitos: number; total: number } | null>(null);
   const [resultado, setResultado] = useState<ResultadoImportar | null>(null);
 
+  function usar(nome: string, planilha: Planilha) {
+    if (planilha.tabela.length < 2) throw new Error("Não achei linhas de produto nessa planilha.");
+    const { cabecalho, mapa } = reconhecer(planilha);
+    setLida({ nome, planilha, cabecalho, mapa });
+  }
+
   async function abrir(arquivo: File) {
     setErro(null);
     setResultado(null);
     if (arquivo.size > 15_000_000) return setErro("Planilha grande demais (máximo 15 MB).");
     setLendo(true);
     try {
-      const tabela = await lerPlanilha(arquivo);
-      if (tabela.length < 2) throw new Error("Não achei linhas de produto nessa planilha.");
-      const { cabecalho, mapa } = reconhecer(tabela);
-      setLida({ nome: arquivo.name, tabela, cabecalho, mapa });
+      usar(arquivo.name, await lerPlanilha(arquivo));
     } catch (e) {
       setLida(null);
       setErro(e instanceof Error ? e.message : "Não consegui ler esse arquivo.");
     } finally {
       setLendo(false);
+    }
+  }
+
+  function colar(e: ClipboardEvent) {
+    e.preventDefault();
+    if (importando) return;
+    setErro(null);
+    setResultado(null);
+    const html = e.clipboardData.getData("text/html");
+    const texto = e.clipboardData.getData("text/plain");
+    if (html.length + texto.length > 15_000_000) return setErro("Coisa demais de uma vez (máximo 15 MB).");
+    try {
+      usar("células coladas", lerColado(html, texto));
+    } catch (err) {
+      setLida(null);
+      setErro(err instanceof Error ? err.message : "Não consegui ler o que foi colado.");
     }
   }
 
@@ -60,11 +81,14 @@ export function ImportarPlanilha() {
     URL.revokeObjectURL(url);
   }
 
-  const linhas = lida ? montarLinhas(lida.tabela, lida.cabecalho, lida.mapa) : [];
+  const linhas = lida ? montarLinhas(lida.planilha, lida.cabecalho, lida.mapa) : [];
+  const usados = (Object.keys(CAMPOS) as Campo[]).filter((c) => lida?.mapa[c] !== undefined);
   const temNome = lida && (lida.mapa.titulo !== undefined || lida.mapa.link_produto !== undefined);
-  const colunas = lida ? Math.max(...lida.tabela.map((l) => l.length)) : 0;
+  const semLinks = lida && !CAMPOS_LINK.some((c) => c !== "imagem_url" && lida.mapa[c] !== undefined);
+  const comFoto = linhas.filter((l) => l.imagem_url).length;
+  const colunas = lida ? Math.max(...lida.planilha.tabela.map((l) => l.length)) : 0;
   const nomeColuna = (i: number) => {
-    const c = lida?.tabela[lida.cabecalho]?.[i];
+    const c = lida?.planilha.tabela[lida.cabecalho]?.[i];
     return `${letra(i)}${c !== null && c !== undefined && c !== "" ? ` · ${String(c).slice(0, 30)}` : ""}`;
   };
 
@@ -138,7 +162,20 @@ export function ImportarPlanilha() {
             }}
           />
         </div>
-        <p className="text-xs text-zinc-400">ou arraste o arquivo para cá. No Google Planilhas: Arquivo → Fazer download → .xlsx ou .csv.</p>
+        <p className="text-xs text-zinc-400">ou arraste o arquivo para cá. No Google Planilhas: Arquivo → Fazer download → .xlsx.</p>
+        <div
+          tabIndex={0}
+          role="textbox"
+          aria-label="Colar células da planilha"
+          onPaste={colar}
+          className="flex cursor-text items-center gap-3 rounded-2xl border-2 border-dashed border-zinc-200 px-4 py-3 text-sm text-zinc-500 outline-none focus:border-emerald-500 focus:bg-emerald-50/40"
+        >
+          <ClipboardPaste className="size-5 shrink-0 text-emerald-600" />
+          <span>
+            <b className="font-semibold text-zinc-700">Ou cole as células aqui</b>: na planilha, selecione tudo (com a linha dos nomes
+            das colunas), copie com Ctrl+C, clique aqui e cole com Ctrl+V. Colando, os links escondidos atrás dos textos vêm junto.
+          </span>
+        </div>
         {erro && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
       </section>
 
@@ -191,12 +228,12 @@ export function ImportarPlanilha() {
               disabled={importando}
               onChange={(e) => {
                 const cabecalho = Number(e.target.value);
-                setLida({ ...lida, cabecalho, mapa: mapear(lida.tabela[cabecalho] ?? []) });
+                setLida({ ...lida, cabecalho, mapa: mapear(lida.planilha, cabecalho) });
                 setResultado(null);
               }}
               className="rounded-lg border border-zinc-300 px-2 py-1 text-sm"
             >
-              {Array.from({ length: Math.min(10, lida.tabela.length - 1) }, (_, i) => (
+              {Array.from({ length: Math.min(10, lida.planilha.tabela.length - 1) }, (_, i) => (
                 <option key={i} value={i}>
                   {i + 1}
                 </option>
@@ -210,7 +247,7 @@ export function ImportarPlanilha() {
                 <thead className="bg-zinc-50 text-zinc-500">
                   <tr>
                     <th className="px-3 py-2 font-medium">Linha</th>
-                    {(Object.keys(lida.mapa) as Campo[]).map((c) => (
+                    {usados.map((c) => (
                       <th key={c} className="px-3 py-2 font-medium">
                         {CAMPOS[c]}
                       </th>
@@ -221,7 +258,7 @@ export function ImportarPlanilha() {
                   {linhas.slice(0, 5).map((l) => (
                     <tr key={l.linha} className="border-t border-zinc-100">
                       <td className="px-3 py-2 text-zinc-400">{l.linha}</td>
-                      {(Object.keys(lida.mapa) as Campo[]).map((c) => (
+                      {usados.map((c) => (
                         <td key={c} className="max-w-56 truncate px-3 py-2">
                           {l[c] ?? <span className="text-zinc-300">—</span>}
                         </td>
@@ -235,6 +272,25 @@ export function ImportarPlanilha() {
           )}
 
           <p className="text-xs text-zinc-400">* Sem nome, uso o nome que vem no link da Shopee.</p>
+
+          {semLinks && (
+            <div className="flex gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+              <p>
+                Não achei os links dos produtos. Se na sua planilha o link fica escondido atrás de um texto (como “Abrir”), o .csv
+                perde esse link. Baixe a planilha como <b>.xlsx</b> ou copie as células e cole no quadro acima. Se os produtos
+                já estiverem aqui, importar de novo só completa o que faltava.
+              </p>
+            </div>
+          )}
+          {!semLinks && linhas.length > 0 && comFoto < linhas.length && (
+            <p className="rounded-xl bg-zinc-50 px-3 py-2 text-xs text-zinc-500">
+              {comFoto
+                ? `${linhas.length - comFoto} ${linhas.length - comFoto === 1 ? "produto está" : "produtos estão"} sem foto na planilha.`
+                : "A planilha não tem as fotos."} Depois
+              de importar, abra o produto na Shopee e clique em Capturar na extensão: a foto entra no mesmo produto, sem duplicar.
+            </p>
+          )}
 
           {!temNome && (
             <p className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">

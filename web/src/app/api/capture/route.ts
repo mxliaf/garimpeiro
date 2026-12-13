@@ -86,6 +86,16 @@ export async function POST(request: Request) {
   };
 
   const banco = supabaseAdmin();
+  if (p.origem_id) {
+    // produto que já veio de uma planilha: não perder a ideia de vídeo e o link da oferta
+    const { data: atual } = await banco
+      .from("produtos")
+      .select("dados_brutos")
+      .eq("fonte", p.fonte)
+      .eq("origem_id", p.origem_id)
+      .maybeSingle();
+    if (atual?.dados_brutos) linha.dados_brutos = { ...atual.dados_brutos, ...linha.dados_brutos };
+  }
   const consulta = p.origem_id
     ? banco.from("produtos").upsert(linha, { onConflict: "fonte,origem_id" })
     : banco.from("produtos").insert(linha);

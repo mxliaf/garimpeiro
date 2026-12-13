@@ -145,13 +145,15 @@ export async function importarProdutos(entrada: unknown, arquivo: string): Promi
   const lote = z.array(LinhaPlanilha).max(50).safeParse(entrada);
   if (!lote.success) return { ...resultado, erros: [{ linha: 0, motivo: "Lote inválido." }] };
 
-  type Pronto = { linha: number; dados: Record<string, unknown>; fonte: string; origem_id?: string; link?: string; titulo: string };
+  type Extras = { link_oferta?: string; ideia_video?: string };
+  type Pronto = { linha: number; dados: Record<string, unknown>; extras: Extras; fonte: string; origem_id?: string; link?: string; titulo: string };
   const prontos: Pronto[] = [];
 
   for (const { linha, ...bruto } of lote.data) {
     const texto = (k: string) => (bruto[k] === undefined ? undefined : String(bruto[k]).trim() || undefined);
     const link = texto("link_produto");
-    const ids = idsDoLink(link ?? texto("link_afiliado"));
+    const oferta = /^https?:\/\//i.test(texto("link_oferta") ?? "") ? texto("link_oferta")!.slice(0, 2000) : undefined;
+    const ids = [link, texto("link_afiliado"), oferta].map(idsDoLink).find((x) => x.origem_id) ?? idsDoLink(link ?? texto("link_afiliado"));
     const lido = Produto.safeParse({
       fonte: plataforma(bruto.fonte) ?? ids.fonte ?? "manual",
       origem_id: ids.origem_id,
@@ -193,7 +195,11 @@ export async function importarProdutos(entrada: unknown, arquivo: string): Promi
     const dados = Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined));
     if (typeof dados.vendas === "number") dados.vendas = Math.round(dados.vendas);
     dados.nicho = classificarNicho(p.nicho, p.titulo);
-    prontos.push({ linha, dados, fonte: p.fonte, origem_id: p.origem_id, link: p.link_produto, titulo: p.titulo });
+    const extras: Extras = {};
+    if (oferta) extras.link_oferta = oferta;
+    const ideia = texto("ideia_video")?.slice(0, 1000);
+    if (ideia) extras.ideia_video = ideia;
+    prontos.push({ linha, dados, extras, fonte: p.fonte, origem_id: p.origem_id, link: p.link_produto, titulo: p.titulo });
   }
   if (!prontos.length) return resultado;
 
@@ -202,7 +208,7 @@ export async function importarProdutos(entrada: unknown, arquivo: string): Promi
   const ids = unicos(prontos.map((p) => p.origem_id));
   const links = unicos(prontos.map((p) => p.link));
   const titulos = unicos(prontos.map((p) => p.titulo));
-  const campos = "id, fonte, origem_id, link_produto, titulo";
+  const campos = "id, fonte, origem_id, link_produto, titulo, dados_brutos";
   const buscas = await Promise.all([
     ids.length ? supabase.from("produtos").select(campos).in("origem_id", ids) : null,
     links.length ? supabase.from("produtos").select(campos).in("link_produto", links) : null,
@@ -213,7 +219,14 @@ export async function importarProdutos(entrada: unknown, arquivo: string): Promi
     console.error("planilha: erro ao procurar existentes", erroBusca.message);
     return { ...resultado, erros: [...resultado.erros, ...prontos.map((p) => ({ linha: p.linha, motivo: "não consegui gravar, tente de novo" }))] };
   }
-  type Existente = { id: string; fonte: string; origem_id: string | null; link_produto: string | null; titulo: string };
+  type Existente = {
+    id: string;
+    fonte: string;
+    origem_id: string | null;
+    link_produto: string | null;
+    titulo: string;
+    dados_brutos: Record<string, unknown> | null;
+  };
   const existentes = buscas.flatMap((b) => (b?.data ?? []) as Existente[]);
   const acharExistente = (p: Pronto) =>
     existentes.find((e) => p.origem_id && e.fonte === p.fonte && e.origem_id === p.origem_id) ??
@@ -226,7 +239,7 @@ export async function importarProdutos(entrada: unknown, arquivo: string): Promi
     const existente = acharExistente(p);
     const chave = existente ? `id:${existente.id}` : p.origem_id ? `o:${p.fonte}:${p.origem_id}` : p.link ? `l:${p.link}` : `t:${p.titulo}`;
     const anterior = porChave.get(chave);
-    porChave.set(chave, { ...p, dados: { ...anterior?.dados, ...p.dados }, existente });
+    porChave.set(chave, { ...p, dados: { ...anterior?.dados, ...p.dados }, extras: { ...anterior?.extras, ...p.extras }, existente });
   }
 
   const marca = { origem: "planilha", arquivo: arquivo.slice(0, 200) };
@@ -235,19 +248,27 @@ export async function importarProdutos(entrada: unknown, arquivo: string): Promi
 
   await Promise.all(
     atualizar.map(async (p) => {
-      const { fonte: _fonte, ...semFonte } = p.dados;
-      void _fonte;
+      const { fonte, ...semFonte } = p.dados;
+      const e = p.existente!;
+      // um produto cadastrado à mão que agora ganhou o link da Shopee passa a ser "da Shopee":
+      // assim a extensão encontra o mesmo produto quando você capturar a página dele
+      const mudarFonte = e.fonte === "manual" && fonte !== "manual" && p.origem_id;
       const { error } = await supabase
         .from("produtos")
-        .update({ ...semFonte, atualizado_em: new Date().toISOString() })
-        .eq("id", p.existente!.id);
+        .update({
+          ...semFonte,
+          ...(mudarFonte ? { fonte } : {}),
+          ...(Object.keys(p.extras).length ? { dados_brutos: { ...(e.dados_brutos ?? {}), ...p.extras } } : {}),
+          atualizado_em: new Date().toISOString(),
+        })
+        .eq("id", e.id);
       if (error) resultado.erros.push({ linha: p.linha, motivo: "não consegui atualizar" });
       else resultado.atualizados++;
     }),
   );
 
   if (criar.length) {
-    const linhas = criar.map((p) => ({ ...p.dados, dados_brutos: marca }));
+    const linhas = criar.map((p) => ({ ...p.dados, dados_brutos: { ...marca, ...p.extras } }));
     const { error } = await supabase.from("produtos").insert(linhas);
     if (!error) resultado.criados += criar.length;
     else {

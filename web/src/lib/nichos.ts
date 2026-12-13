@@ -7,7 +7,7 @@ export const NICHOS: Record<string, string[]> = {
   "Casa e organização": ["casa", "organizador", "organizacao", "prateleira", "gancho", "cabide", "luminaria", "abajur", "led", "limpeza", "vassoura", "rodo", "tapete", "cortina", "almofada", "decoracao", "home", "cleaning", "organizer", "lamp"],
   "Beleza e cuidados": ["beleza", "maquiagem", "batom", "pincel", "skincare", "serum", "creme", "cabelo", "escova", "secador", "chapinha", "unha", "perfume", "beauty", "makeup", "hair"],
   "Fitness e saúde": ["fitness", "saude", "academia", "legging", "top", "elastico", "halter", "yoga", "massageador", "postura", "gym", "workout", "massage"],
-  Moda: ["moda", "vestido", "blusa", "camiseta", "calca", "saia", "conjunto", "jaqueta", "tenis", "sandalia", "bolsa", "mochila", "relogio", "oculos", "brinco", "colar", "acessorio", "fashion", "dress", "shoes"],
+  Moda: ["moda", "vestido", "blusa", "camiseta", "calca", "saia", "conjunto", "jaqueta", "tenis", "sandalia", "bolsa", "mochila", "relogio", "oculos", "brinco", "colar", "acessorio", "sapato", "scarpin", "tamanco", "salto", "sapatilha", "rasteira", "papete", "chinelo", "bota", "macacao", "pantalona", "cropped", "roupa", "fashion", "dress", "shoes"],
   "Eletrônicos e gadgets": ["eletronico", "fone", "carregador", "cabo", "suporte", "celular", "smartwatch", "caixa de som", "bluetooth", "usb", "camera", "gadget", "wireless", "charger", "phone"],
   Carro: ["carro", "automotivo", "veicular", "car"],
   Ferramentas: ["ferramenta", "furadeira", "parafusadeira", "chave", "trena", "tool", "drill"],

@@ -5,11 +5,14 @@ import { z } from "zod";
 const numero = z.preprocess((v) => {
   if (v === null || v === undefined || v === "") return undefined;
   if (typeof v === "number") return v;
-  // aceita "R$ 1.234,56", "12,5%", "3,3 mil", "10 mil+", "2k", "1,2 mi"
-  const texto = String(v).toLowerCase().replace(/r\$|%|\+|\s|vendid[oa]s?/g, "");
-  const fator = /(mi|milh[oõ]es|milhao)$/.test(texto) ? 1_000_000 : /(mil|k)$/.test(texto) ? 1000 : 1;
-  const limpo = texto
-    .replace(/(milh[oõ]es|milhao|mil|mi|k)$/, "")
+  // aceita "R$ 1.234,56", "12,5%", "3,3 mil", "10 mil+", "5 mil+ por mês", "2k", "1,2 mi", "5.234 vendidos"
+  const m = String(v)
+    .toLowerCase()
+    .match(/(\d[\d.,]*)\s*(?:(milh[oõ]es|milh[aã]o|mil|mi|k)(?![a-zà-ú]))?/);
+  if (!m) return undefined;
+  const fator = m[2]?.startsWith("mi") && m[2] !== "mil" ? 1_000_000 : m[2] ? 1000 : 1;
+  const limpo = m[1]
+    .replace(/[.,]$/, "")
     .replace(/\.(?=\d{3}(\D|$))/g, "")
     .replace(",", ".");
   const n = Number(limpo);
@@ -56,6 +59,8 @@ export function idsDoLink(link: string | undefined): { fonte?: "shopee" | "tikto
     if ((m = link.match(/-i\.(\d+)\.(\d+)/)) || (m = link.match(/\/product\/(\d+)\/(\d+)/))) {
       return { fonte: "shopee", loja_id: m[1], origem_id: m[2] };
     }
+    // página da oferta no portal de afiliados: affiliate.shopee.com.br/offer/product_offer/<item>
+    if ((m = link.match(/\/offer\/product_offer\/(\d+)/))) return { fonte: "shopee", origem_id: m[1] };
     return { fonte: "shopee" };
   }
   if (/tiktok/i.test(link)) {

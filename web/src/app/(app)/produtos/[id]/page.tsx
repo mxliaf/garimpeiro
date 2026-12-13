@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, ExternalLink, ImageOff, Star } from "lucide-react";
+import { ArrowLeft, Clapperboard, ExternalLink, ImageOff, Link2, Star } from "lucide-react";
 import { supabaseServidor } from "@/lib/supabase/server";
 import { ApagarProduto } from "@/components/apagar-produto";
 import { SELOS } from "@/components/cartao-produto";
@@ -44,6 +44,12 @@ async function Produto({ id }: { id: string }) {
 
   const link = p.link_afiliado || p.link_produto;
   const selo = SELOS[p.fonte] ?? SELOS.manual;
+  // vindos da planilha (dados_brutos é jsonb livre)
+  const brutos = (p.dados_brutos ?? {}) as Record<string, unknown>;
+  const texto = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+  const ideiaVideo = texto(brutos.ideia_video);
+  const linkOferta = texto(brutos.link_oferta);
+  const ofertaSegura = linkOferta && /^https:\/\/affiliate\.(shopee|tiktok)\./i.test(linkOferta) ? linkOferta : undefined;
 
   return (
     <>
@@ -53,8 +59,13 @@ async function Produto({ id }: { id: string }) {
             // eslint-disable-next-line @next/next/no-img-element -- fotos vêm de vários sites (Shopee, TikTok)
             <img src={p.imagem_url} alt={p.titulo} className="size-full object-contain" referrerPolicy="no-referrer" />
           ) : (
-            <div className="grid size-full place-items-center text-zinc-300">
-              <ImageOff className="size-10" />
+            <div className="grid size-full place-items-center content-center gap-2 p-4 text-center text-zinc-300">
+              <ImageOff className="mx-auto size-10" />
+              {p.link_produto && (
+                <p className="text-xs text-zinc-400">
+                  Sem foto. Abra na loja e clique em <b className="font-semibold">Capturar</b> na extensão para trazer a foto.
+                </p>
+              )}
             </div>
           )}
           <span className={`absolute left-2 top-2 rounded-full px-2.5 py-1 text-xs font-semibold ${selo.cor}`}>{selo.texto}</span>
@@ -70,7 +81,7 @@ async function Produto({ id }: { id: string }) {
             )}
           </div>
           <dl className="grid grid-cols-2 gap-2 text-sm xl:grid-cols-4">
-            <Dado rotulo="Comissão" valor={p.comissao_pct != null ? `${p.comissao_pct}%` : null} extra={p.comissao_valor != null ? real.format(p.comissao_valor) : null} />
+            <Dado rotulo="Comissão" valor={p.comissao_pct != null ? `${String(p.comissao_pct).replace(".", ",")}%` : null} extra={p.comissao_valor != null ? real.format(p.comissao_valor) : null} />
             <Dado rotulo="Vendidos" valor={p.vendas != null ? inteiro.format(p.vendas) : null} />
             <Dado
               rotulo="Avaliação"
@@ -86,6 +97,14 @@ async function Produto({ id }: { id: string }) {
             <Dado rotulo="Loja" valor={p.loja} />
           </dl>
           {p.descricao && <p className="line-clamp-4 text-sm text-zinc-600">{p.descricao}</p>}
+          {ideiaVideo && (
+            <p className="flex gap-2 rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-900">
+              <Clapperboard className="mt-0.5 size-4 shrink-0" />
+              <span>
+                <b className="font-semibold">Ideia de vídeo:</b> {ideiaVideo}
+              </span>
+            </p>
+          )}
           <div className="mt-auto flex flex-wrap items-center gap-2">
           {link && (
             <a
@@ -97,6 +116,16 @@ async function Produto({ id }: { id: string }) {
               Ver na loja <ExternalLink className="size-4" />
             </a>
           )}
+          {!p.link_afiliado && ofertaSegura && (
+            <a
+              href={ofertaSegura}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-fit items-center gap-1.5 rounded-xl bg-orange-50 px-3.5 py-2 text-sm font-medium text-orange-800 hover:bg-orange-100"
+            >
+              Pegar link de afiliado <Link2 className="size-4" />
+            </a>
+          )}
           {p.nicho && <span className="rounded-full bg-zinc-100 px-3 py-1.5 text-xs text-zinc-600">{p.nicho}</span>}
           <span className="ml-auto">
             <ApagarProduto id={p.id} />
@@ -105,7 +134,7 @@ async function Produto({ id }: { id: string }) {
         </div>
       </section>
 
-      <Estudio alvo={{ produtoId: p.id }} historico={(historico ?? []) as Conteudo[]} />
+      <Estudio alvo={{ produtoId: p.id }} historico={(historico ?? []) as Conteudo[]} ideia={ideiaVideo} />
     </>
   );
 }

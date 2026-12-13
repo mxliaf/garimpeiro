@@ -66,12 +66,21 @@ function useCronometro(ativo: boolean) {
   return segundos;
 }
 
-export function Estudio({ alvo, historico }: { alvo: { produtoId: string } | { viralSlug: string }; historico: Conteudo[] }) {
+export function Estudio({
+  alvo,
+  historico,
+  ideia,
+}: {
+  alvo: { produtoId: string } | { viralSlug: string };
+  historico: Conteudo[];
+  /** ideia de vídeo que veio da planilha: já entra no Pedido extra */
+  ideia?: string;
+}) {
   const [tipo, setTipo] = useState<TipoVideo>("review");
   const [estilo, setEstilo] = useState<EstiloVisual>("ugc_caseiro");
   const [destino, setDestino] = useState<Destino>("youtube_create");
   const [modo, setModo] = useState<Modo>("caprichado");
-  const [observacao, setObservacao] = useState("");
+  const [observacao, setObservacao] = useState(ideia ? `Ideia de vídeo: ${ideia}`.slice(0, 500) : "");
   const [pacotes, setPacotes] = useState(historico);
   const [erro, setErro] = useState("");
   const [gerando, iniciar] = useTransition();
