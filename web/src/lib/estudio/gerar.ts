@@ -3,10 +3,15 @@ import { ThinkingLevel, type Part } from "@google/genai";
 import { gemini, MODELO_GEMINI, MODELO_RAPIDO } from "@/lib/gemini";
 import {
   ESQUEMA_RESULTADO,
+  FECHO_PROMPT,
+  LIMITE_PROMPT,
+  PALAVRAS_PROIBIDAS,
   INSTRUCOES_SISTEMA,
   conferirResultado,
   montarPedido,
   type DadosProduto,
+  type EstiloVisual,
+  type PacoteAnterior,
   type ResultadoEstudio,
   type TipoVideo,
 } from "./instrucoes";
@@ -45,7 +50,7 @@ function modeloOcupado(erro: unknown): boolean {
 
 function lerJson(texto: string | undefined): ResultadoEstudio {
   const r = JSON.parse(texto ?? "") as ResultadoEstudio;
-  if (!Array.isArray(r?.prompts_video) || !Array.isArray(r?.roteiros) || !r?.hashtags) {
+  if (!Array.isArray(r?.prompts_video) || !r.prompts_video.length || !Array.isArray(r?.storyboard) || !r?.hashtags) {
     throw new Error("Resposta da IA veio incompleta.");
   }
   // hashtags sempre no mesmo formato: sem "#", minúsculas, sem espaços (o app põe o "#" na hora de mostrar)
@@ -57,12 +62,24 @@ function lerJson(texto: string | undefined): ResultadoEstudio {
     descoberta: limpar(r.hashtags.descoberta),
     estrategia: r.hashtags.estrategia ?? "",
   };
-  r.prompts_video = r.prompts_video.slice(0, 3).map((p) => ({ ...p, prompt: p.prompt.trim() }));
-  r.roteiros = r.roteiros.slice(0, 3);
+  r.prompts_video = r.prompts_video.slice(0, 2).map((p, i) => ({ ...p, clipe: i + 1, prompt: p.prompt.trim() }));
+  r.storyboard = r.storyboard.slice(0, 6).map((q, i) => ({ ...q, numero: i + 1 }));
+  r.observacoes = r.observacoes?.trim() ?? "";
   return r;
 }
 
-async function chamar(modelo: string, partes: Part[], prazoMs: number) {
+async function chamar(modelo: string, partes: Part[], prazoMs: number): Promise<ResultadoEstudio> {
+  try {
+    return await chamarUmaVez(modelo, partes, prazoMs);
+  } catch (erro) {
+    // picos de "high demand" costumam passar em segundos: tenta de novo uma vez
+    if ((erro as { status?: number })?.status !== 503) throw erro;
+    await new Promise((ok) => setTimeout(ok, 4000));
+    return chamarUmaVez(modelo, partes, prazoMs);
+  }
+}
+
+async function chamarUmaVez(modelo: string, partes: Part[], prazoMs: number) {
   const resposta = await gemini().models.generateContent({
     model: modelo,
     contents: [{ role: "user", parts: partes }],
@@ -78,21 +95,71 @@ async function chamar(modelo: string, partes: Part[], prazoMs: number) {
   return lerJson(resposta.text);
 }
 
+/** Encurta ou limpa só o texto do prompt (mais certeiro que pedir o pacote inteiro de novo). */
+async function ajustarPrompts(r: ResultadoEstudio): Promise<ResultadoEstudio> {
+  const prompts = await Promise.all(
+    r.prompts_video.map(async (p) => {
+      const problemas = conferirResultado({ ...r, prompts_video: [p], fala: "" }).filter((x) => x.startsWith("O prompt"));
+      if (!problemas.length) return p;
+      for (let tentativa = 0; tentativa < 2; tentativa++) {
+        try {
+          const resposta = await gemini().models.generateContent({
+            model: MODELO_RAPIDO,
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  {
+                    text: [
+                      "Reescreva este prompt de vídeo em inglês corrigindo os problemas abaixo. Devolva SÓ o prompt, sem aspas extras nem comentários.",
+                      `- Máximo ${LIMITE_PROMPT - 40} caracteres contando espaços: corte adjetivos e junte os trechos de tempo; mantenha a ordem das ações.`,
+                      "- Mantenha IGUAIS: a primeira frase de trava, a narração entre aspas (em português) e a frase final.",
+                      `- Nunca use: ${PALAVRAS_PROIBIDAS.filter((w) => /^[a-z -]+$/.test(w)).join(", ")}. Troque por mãos, produto ou cenário.`,
+                      `- Termine EXATAMENTE com: ${FECHO_PROMPT}`,
+                      "Problemas:",
+                      ...problemas.map((x) => `- ${x}`),
+                      "",
+                      p.prompt,
+                    ].join("\n"),
+                  },
+                ],
+              },
+            ],
+            config: { temperature: 0.3, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW }, abortSignal: AbortSignal.timeout(30_000) },
+          });
+          const novo = (resposta.text ?? "").trim().replace(/^```\w*\s*|\s*```$/g, "");
+          const candidato = { ...p, prompt: novo.endsWith(FECHO_PROMPT) ? novo : `${novo.replace(/\s+$/, "")} ${FECHO_PROMPT}` };
+          const restantes = conferirResultado({ ...r, prompts_video: [candidato], fala: "" }).filter((x) => x.startsWith("O prompt"));
+          if (restantes.length === 0) return candidato;
+        } catch {
+          /* tenta de novo ou fica o original com aviso */
+        }
+      }
+      return p;
+    }),
+  );
+  return { ...r, prompts_video: prompts };
+}
+
 /**
- * Gera 3 prompts de vídeo (inglês, 9:16), 3 roteiros, legenda e hashtags.
- * Confere as regras medíveis (900 caracteres, palavras proibidas, fala ≤ 18 palavras);
+ * Gera o storyboard de 6 quadros no estilo pedido e, a partir dele, os prompts de vídeo
+ * (inglês, 9:16), o prompt da imagem do storyboard, legenda e hashtags.
+ * Com `anterior`, ajusta a versão anterior conforme o pedido da usuária (refinar).
+ * Confere as regras medíveis (900 caracteres, palavras proibidas, fala ≤ 24 palavras);
  * se alguma falhar, pede uma correção rápida ao modelo lite.
  */
 export async function gerarPacote(opcoes: {
   produto: DadosProduto;
   imagemUrl?: string | null;
   tipo: TipoVideo;
+  estilo: EstiloVisual;
   modo: Modo;
   observacao?: string;
+  anterior?: PacoteAnterior;
 }): Promise<PacoteGerado> {
   let modelo = opcoes.modo === "rapido" ? MODELO_RAPIDO : MODELO_GEMINI;
   const foto = await fotoDoProduto(opcoes.imagemUrl);
-  const partes: Part[] = [{ text: montarPedido(opcoes.produto, opcoes.tipo, opcoes.observacao) }];
+  const partes: Part[] = [{ text: montarPedido(opcoes.produto, opcoes.tipo, opcoes.estilo, opcoes.observacao, opcoes.anterior) }];
   if (foto) partes.unshift(foto);
 
   const avisosExtras: string[] = [];
@@ -106,6 +173,7 @@ export async function gerarPacote(opcoes: {
     avisosExtras.push("O modo Caprichado estava lotado no Gemini agora, então este pacote saiu no modo Rápido.");
     resultado = await chamar(modelo, partes, 60_000);
   }
+  resultado = await ajustarPrompts(resultado);
   let problemas = conferirResultado(resultado);
 
   if (problemas.length) {

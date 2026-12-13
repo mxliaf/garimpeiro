@@ -11,32 +11,85 @@ export const TIPOS_VIDEO = {
     resumo: "Mostra o produto funcionando e o que ele faz de bom",
     guia:
       "Review honesto e rápido: mãos pegam o produto já no 1º segundo e mostram ele em uso, destacando 1 ou 2 características declaradas no anúncio. Prova social só com os números reais do anúncio.",
+    roteiro:
+      "1) mãos pegam o produto, que entra inteiro no quadro; 2) detalhe da 1ª característica real; 3) o produto em uso; 4) o resultado do uso; 5) detalhe da 2ª característica ou do acabamento; 6) o produto em destaque, pronto para a compra.",
   },
   trend: {
     nome: "Trend",
     resumo: "Formato de tendência, ritmo rápido e gancho forte",
     guia:
       "Formato de tendência das redes: gancho visual forte no 1º segundo, ritmo rápido, uma revelação satisfatória (o produto encaixando, acendendo, organizando). Movimento de câmera simples e contínuo; nada de cortes dentro da tomada.",
+    roteiro:
+      "1) gancho visual inesperado com o produto; 2) preparação rápida; 3) a ação que cria expectativa; 4) a revelação satisfatória; 5) o efeito visto de mais perto; 6) quadro final que dá vontade de ver de novo (fecha em loop com o 1º).",
   },
   dica_de_amiga: {
     nome: "Dica de amiga",
     resumo: "Tom de quem indica um achado para uma amiga",
     guia:
       "Tom íntimo de achado: \"Gente, olha o que eu achei…\". Mãos femininas mostrando o produto no dia a dia, como quem conta uma descoberta para uma amiga. Natural, sem cara de propaganda.",
+    roteiro:
+      "1) as mãos trazem o produto para perto, como quem mostra um achado; 2) o produto no cantinho da casa onde é usado; 3) usando no dia a dia; 4) o detalhe que convenceu; 5) o momento de alívio ou prazer de usar; 6) o produto bonito no lugar dele.",
   },
   unboxing: {
     nome: "Unboxing",
     resumo: "Abrindo a caixa ou o pacote e revelando o produto",
     guia:
       "Unboxing: no 1º segundo as mãos já estão abrindo a caixa ou o pacote; revelam o produto inteiro, sem cortes, e terminam mostrando-o em uso ou numa composição limpa. Só a embalagem que faça sentido; não invente marca na caixa.",
+    roteiro:
+      "1) mãos abrindo a caixa ou o pacote; 2) afastando o papel e espiando o produto; 3) tirando o produto inteiro; 4) girando o produto nas mãos para mostrar os detalhes; 5) o produto em uso; 6) composição final com o produto em destaque.",
   },
   antes_e_depois: {
     nome: "Antes e depois",
     resumo: "O problema e depois resolvido com o produto",
     guia:
       "Antes e depois: começa no \"antes\" (ambiente bagunçado, apagado, vazio) e as mãos usam o produto até o \"depois\". O \"antes\" mostra só o ambiente, nunca uma versão diferente do produto.",
+    roteiro:
+      "1) o \"antes\": o problema no ambiente, já com as mãos entrando; 2) as mãos pegam o produto; 3) começam a usar; 4) a transformação acontecendo; 5) o \"depois\" revelado; 6) o resultado final com o produto em destaque.",
   },
 } as const;
+
+/** Estilo visual escolhido na tela: muda cenário, luz, cor, câmera e som do storyboard e dos prompts. */
+export const ESTILOS = {
+  ugc_caseiro: {
+    nome: "UGC caseiro",
+    resumo: "Feito no celular, casa de verdade",
+    guia:
+      "Parece gravado no celular por uma pessoa real: casa brasileira de verdade (cozinha, sala, quarto), luz natural de janela, cores fiéis, pequenas imperfeições naturais (objetos do dia a dia ao fundo, câmera na mão porém firme). Som ambiente da casa.",
+  },
+  clean_estudio: {
+    nome: "Clean de estúdio",
+    resumo: "Fundo liso, produto como herói",
+    guia:
+      "Fotografia de produto em estúdio: fundo liso e neutro (branco, bege ou cinza claro) ou numa cor que contraste com o produto, luz suave e difusa, sombras leves, superfície limpa, nada que distraia. Câmera estável em trilho. Som limpo, só o do produto.",
+  },
+  cinematografico: {
+    nome: "Cinematográfico",
+    resumo: "Luz de cinema e profundidade",
+    guia:
+      "Visual de comercial de cinema: luz recortada com contraste, fundo desfocado (profundidade de campo rasa), tons ricos, reflexos bonitos no produto, movimentos de câmera lentos e precisos. Sem mudar a cor real do produto. Som ambiente sutil e encorpado.",
+  },
+  aesthetic: {
+    nome: "Aesthetic",
+    resumo: "Tons claros, organizado, estilo Pinterest",
+    guia:
+      "Estética Pinterest: paleta clara (bege, off-white, madeira clara, verde de plantinhas), tudo organizado e harmônico, luz dourada de fim de tarde entrando pela janela, texturas de linho e cerâmica. Movimentos suaves. Som calmo e aconchegante.",
+  },
+  colorido: {
+    nome: "Divertido e colorido",
+    resumo: "Cores vivas e energia",
+    guia:
+      "Visual alegre e vibrante: fundo ou cenário em cores vivas que combinem com o produto (sem mudar a cor dele), luz forte e uniforme, objetos divertidos de apoio, ritmo de ação animado. Som ambiente alegre.",
+  },
+  asmr: {
+    nome: "ASMR / satisfatório",
+    resumo: "Closes, sons nítidos, câmera lenta",
+    guia:
+      "Satisfatório e ASMR: closes bem próximos (macro) das texturas e do mecanismo, movimentos lentos e precisos, sons nítidos do produto (clique, encaixe, zíper, tecido, água) em primeiro plano, fundo silencioso e desfocado.",
+  },
+} as const;
+
+export type EstiloVisual = keyof typeof ESTILOS;
+export const LISTA_ESTILOS = Object.keys(ESTILOS) as EstiloVisual[];
 
 export type TipoVideo = keyof typeof TIPOS_VIDEO;
 export const LISTA_TIPOS = Object.keys(TIPOS_VIDEO) as TipoVideo[];
@@ -83,21 +136,33 @@ A FALA (o que mais importa para vender)
 - Urgência honesta: não invente "últimas unidades", "só hoje", desconto ou estoque. "Tá todo mundo comprando" só se o anúncio tiver muitas vendas.
 - Prova social só com números reais do anúncio, e só se couber naturalmente.
 - Os exemplos acima são inspiração: crie frases próprias para cada produto.
-- Varie ganchos e convites entre os 3 prompts e os 3 roteiros; não repita a mesma frase.
+- A fala reserva usa outro gancho e outro convite; não repita a mesma frase.
 - Evite palavras que a voz da IA corta ou troca: "esgote", "esgotar", "aproveite já".
 
-PROMPTS DE VÍDEO (em inglês)
-- Cada prompt tem NO MÁXIMO 900 caracteres contando espaços. Mire em 650 a 850.
-- Ordem: (1) trava: "9:16 vertical video, photorealistic. The <product> is EXACTLY the one in the reference image: same shape, proportions, size, color, material and details; do not redesign, add or remove anything. The image prevails over the text." (2) o produto numa frase densa: cor com o que ela NÃO é, contagens em MAIÚSCULAS ("EXACTLY 3 compartments"), material visível. (3) cena e luz que preserve a cor. (4) a tomada: quadro inicial → movimento → quadro final. (5) a narração: Off-screen narration, Brazilian female voice, upbeat and natural, calm pace, every word fully spoken, ending before the last second: "<fala em português>". (6) termina EXATAMENTE com: "${FECHO_PROMPT}"
-- Títulos, fala, roteiros e legenda em português com acentuação correta (crianças, não "criancas"); só as hashtags ficam sem acento.
-- A fala tem de 14 a 24 palavras (cabe em 12 a 15 s sem a voz cortar), palavras fáceis de pronunciar, sem números com unidade, sem siglas e sem estrangeirismos.
-- VOCABULÁRIO PROIBIDO (o gerador recusa, mesmo em frase negativa): corpo e partes do corpo (body, skin, legs, feet, waist, hips, chin, neck, shoulders, arms, chest), nude (use "light beige"), tight, bare, sensual, transparent (use "clear"), close-up de rosto. Pessoa só como "a model", descrita de forma neutra. Mãos podem.
-- Descreva o produto em inglês dentro do prompt (não copie o nome do anúncio em português); só a fala fica em português.
-- Cada prompt funciona sozinho (o gerador não lê os outros).
-- Os 3 prompts são 3 ideias diferentes do mesmo tipo de vídeo pedido.
+STORYBOARD (primeiro você planeja, depois escreve os prompts a partir dele)
+- 6 quadros que contam o vídeo do começo ao fim, seguindo o ROTEIRO DO TIPO e o ESTILO VISUAL pedidos.
+- Vídeo de 12 a 15 s: os 6 quadros são momentos de UMA tomada contínua (a câmera se move, não corta). Moda e produtos que pedem demonstração: 20 s em 2 clipes de 10 s (quadros 1 a 3 no clipe 1, 4 a 6 no clipe 2).
+- Cada quadro, em português e bem detalhado, diz: tempo (ex.: "0 a 2 s"), enquadramento (plano geral, médio, fechado, detalhe, e o ângulo), movimento de câmera, a ação exata das mãos e do produto (2 ou 3 frases: o que pega, como segura, o que acontece com o produto), cenário e objetos de apoio específicos, luz e cores, o trecho da fala que soa ali e o som. Escreva como diretora de cena: quem lê tem que conseguir filmar.
+- Todos os campos do storyboard são escritos em PORTUGUÊS (só os prompts são em inglês).
+- A narração é dividida em ordem pelos quadros, frase por frase (nunca corte uma frase no meio; normalmente 3 quadros têm fala e os outros ficam vazios), sem repetir: cada frase aparece em um quadro só, no momento em que combina com a imagem. Quadros sem fala ficam com o campo vazio. Juntando os trechos, sai a fala completa.
+- O produto aparece igual em todos os quadros (mesma cor, forma e quantidade) e inteiro sempre que o quadro não for de detalhe.
+- O estilo visual escolhido vale para todos os quadros e para os prompts; o tipo de vídeo define a história.
+- Prompt da imagem do storyboard (em inglês, 900 a 1.500 caracteres), para colar no ChatGPT ou no app do Gemini junto com a foto do produto. Siga este molde:
+  "Create ONE vertical storyboard image: a grid of 6 numbered panels (2 columns x 3 rows), thin white borders, panel numbers 1-6 in the top-left corner, no other text. Use the attached product photo as the exact reference: the <product> must look identical in every panel (same shape, color, material, details). Style: <estilo em uma frase>. Panel 1: <quadro 1 em uma frase com enquadramento e ação>. Panel 2: ... Panel 6: ... Same setting, lighting and hands in all panels, photorealistic."
 
-ROTEIROS (em português)
-- 3 roteiros curtos e diferentes entre si, cada um com: gancho de texto na tela (2 a 5 palavras, colocado depois no editor), cenas com tempo, fala de 14 a 24 palavras no estilo de A FALA (gancho de achado + produto + convite sutil) e uma fala reserva mais curta, de até 16 palavras, com outro gancho.
+PROMPTS DE VÍDEO (em inglês, escritos A PARTIR do storyboard)
+- Um prompt por clipe: 1 prompt para 12 a 15 s; 2 prompts para 20 s (um por clipe de 10 s, cada um funcionando sozinho).
+- Cada prompt tem NO MÁXIMO 900 caracteres contando espaços. Mire em 750 a 880.
+- O prompt é um RESUMO filmável do storyboard, não uma cópia: agrupe os 6 quadros em 3 ou 4 trechos de tempo, cada trecho com no máximo 12 palavras.
+- Faça a conta: a trava, a narração e a frase final já ocupam uns 520 caracteres. Sobram uns 350 para o produto, o estilo e os trechos. Corte adjetivos antes de passar de 900.
+- Ordem: (1) trava: "9:16 vertical video, photorealistic. The <product> is EXACTLY the one in the reference image: same shape, proportions, size, color, material and details; do not redesign, add or remove anything. The image prevails over the text." (2) o produto numa frase densa: cor com o que ela NÃO é, contagens em MAIÚSCULAS ("EXACTLY 3 compartments"), material visível. (3) estilo, cenário e luz do storyboard numa frase curta. (4) a tomada seguindo os quadros em ordem, com tempos curtos ("0-3s: ...; 3-7s: ...; 7-12s: ...; 12-15s: ..."), com UM movimento de câmera contínuo. (5) a narração: Off-screen narration, Brazilian female voice, upbeat and natural, calm pace, every word fully spoken, ending before the last second: "<fala em português>". (6) termina EXATAMENTE com: "${FECHO_PROMPT}"
+- Títulos, storyboard, fala e legenda em português com acentuação correta (crianças, não "criancas"); só as hashtags ficam sem acento.
+- A fala tem de 14 a 24 palavras (cabe em 12 a 15 s sem a voz cortar), palavras fáceis de pronunciar, sem números com unidade, sem siglas e sem estrangeirismos. No vídeo de 20 s, cada clipe tem a sua fala de até 18 palavras.
+- VOCABULÁRIO PROIBIDO nos prompts em inglês (o gerador recusa, mesmo em frase negativa): corpo e partes do corpo (body, skin, legs, feet, waist, hips, chin, neck, shoulders, arms, chest), nude (use "light beige"), tight, bare, sensual, transparent (use "clear"), close-up de rosto. Pessoa só como "a model", descrita de forma neutra. Mãos podem.
+- Descreva o produto em inglês dentro do prompt (não copie o nome do anúncio em português); só a fala fica em português.
+
+REFINAMENTO
+- Quando vier um PEDIDO DE AJUSTE com a versão anterior, mude o que foi pedido e mantenha o resto que não conflita. Refaça os prompts a partir do storyboard ajustado. As regras acima continuam valendo (se o pedido conflitar com a fidelidade ao produto ou com o vocabulário proibido, siga a regra e explique em "observacoes").
 
 LEGENDA (em português)
 - Começa com o nome fiel do produto e as palavras que a cliente pesquisa (sinônimos), um benefício curto do anúncio, 1 ou 2 emojis, e termina com uma pergunta que combine com o produto (pergunte de cor só se o anúncio tiver cores para escolher).
@@ -118,10 +183,21 @@ export type DadosProduto = {
   fonte?: string | null;
 };
 
-export function montarPedido(p: DadosProduto, tipo: TipoVideo, observacao?: string): string {
+export type PacoteAnterior = { resultado: ResultadoEstudio; pedido: string };
+
+export function montarPedido(
+  p: DadosProduto,
+  tipo: TipoVideo,
+  estilo: EstiloVisual,
+  observacao?: string,
+  anterior?: PacoteAnterior,
+): string {
   const t = TIPOS_VIDEO[tipo];
+  const e = ESTILOS[estilo];
   const linhas = [
     `TIPO DE VÍDEO: ${t.nome} — ${t.guia}`,
+    `ROTEIRO DO TIPO (os 6 quadros): ${t.roteiro}`,
+    `ESTILO VISUAL: ${e.nome} — ${e.guia}`,
     "",
     "PRODUTO (dados do anúncio; a foto anexada, se houver, é a referência visual):",
     `- Nome: ${p.titulo}`,
@@ -131,48 +207,64 @@ export function montarPedido(p: DadosProduto, tipo: TipoVideo, observacao?: stri
     p.avaliacao ? `- Nota (prova social real): ${p.avaliacao}` : null,
     p.descricao ? `- Descrição do anúncio: ${p.descricao.slice(0, 3000)}` : null,
     observacao ? `\nPEDIDO EXTRA DA USUÁRIA: ${observacao.slice(0, 500)}` : null,
-    "",
-    "Gere o pacote completo seguindo todas as regras.",
   ];
+  if (anterior) {
+    const { legenda, hashtags, storyboard, prompts_video, fala, fala_reserva, texto_tela } = anterior.resultado;
+    linhas.push(
+      "",
+      "VERSÃO ANTERIOR (ajuste esta):",
+      JSON.stringify({ storyboard, fala, fala_reserva, texto_tela, prompts_video, legenda, hashtags }),
+      "",
+      `PEDIDO DE AJUSTE DA USUÁRIA: ${anterior.pedido.slice(0, 1000)}`,
+      "",
+      "Devolva o pacote inteiro ajustado, seguindo todas as regras.",
+    );
+  } else {
+    linhas.push("", "Monte primeiro o storyboard e depois escreva os prompts a partir dele, seguindo todas as regras.");
+  }
   return linhas.filter((l) => l !== null).join("\n");
 }
 
-const prompt = {
+const quadro = {
   type: "object",
   properties: {
-    titulo: { type: "string", description: "Nome curto da ideia, em português" },
-    duracao: { type: "string", description: "Ex.: '12 a 15 s' ou '20 s (2 clipes de 10 s)'" },
-    primeiro_segundo: { type: "string", description: "A ação do 1º segundo, em português" },
-    prompt: { type: "string", description: "Prompt em inglês, no máximo 900 caracteres" },
+    numero: { type: "integer" },
+    clipe: { type: "integer", description: "1, ou 2 no vídeo de 20 s" },
+    tempo: { type: "string", description: "EM PORTUGUÊS. Ex.: '0 a 2 s'" },
+    enquadramento: { type: "string", description: "EM PORTUGUÊS. Plano geral, médio, fechado ou detalhe, e o ângulo" },
+    camera: { type: "string", description: "EM PORTUGUÊS. Movimento de câmera neste trecho" },
+    acao: { type: "string", description: "EM PORTUGUÊS. O que as mãos e o produto fazem, com detalhes" },
+    cenario: { type: "string", description: "EM PORTUGUÊS. Ambiente, superfície e objetos de apoio" },
+    luz_cor: { type: "string", description: "EM PORTUGUÊS. Luz e paleta de cores" },
+    fala: { type: "string", description: "EM PORTUGUÊS. Trecho da narração que soa neste quadro (pode ser vazio)" },
+    som: { type: "string", description: "EM PORTUGUÊS. Som ambiente ou do produto" },
+  },
+  required: ["numero", "clipe", "tempo", "enquadramento", "camera", "acao", "cenario", "luz_cor", "fala", "som"],
+};
+
+const promptVideo = {
+  type: "object",
+  properties: {
+    clipe: { type: "integer" },
+    duracao: { type: "string", description: "Ex.: '12 a 15 s' ou '10 s'" },
+    prompt: { type: "string", description: "Prompt em inglês, no máximo 900 caracteres, feito a partir dos quadros" },
     conferir: { type: "array", items: { type: "string" }, description: "3 a 5 itens para conferir no vídeo gerado, em português" },
   },
-  required: ["titulo", "duracao", "primeiro_segundo", "prompt", "conferir"],
+  required: ["clipe", "duracao", "prompt", "conferir"],
 };
 
-const roteiro = {
-  type: "object",
-  properties: {
-    titulo: { type: "string" },
-    texto_tela: { type: "string", description: "Gancho de 2 a 5 palavras para o topo do vídeo" },
-    cenas: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: { tempo: { type: "string" }, acao: { type: "string" } },
-        required: ["tempo", "acao"],
-      },
-    },
-    fala: { type: "string", description: "Narração de 14 a 24 palavras: gancho de achado + produto + convite sutil" },
-    fala_reserva: { type: "string", description: "Fala reserva de até 16 palavras, com outro gancho" },
-  },
-  required: ["titulo", "texto_tela", "cenas", "fala", "fala_reserva"],
-};
-
+// a ordem das propriedades importa: o modelo escreve o storyboard antes dos prompts
 export const ESQUEMA_RESULTADO = {
   type: "object",
   properties: {
-    prompts_video: { type: "array", items: prompt, minItems: 3, maxItems: 3 },
-    roteiros: { type: "array", items: roteiro, minItems: 3, maxItems: 3 },
+    titulo: { type: "string", description: "Nome curto da ideia, em português" },
+    conceito: { type: "string", description: "A ideia do vídeo em 1 ou 2 frases" },
+    texto_tela: { type: "string", description: "Gancho de 2 a 5 palavras para pôr no topo do vídeo no editor" },
+    fala: { type: "string", description: "Narração completa de 14 a 24 palavras: gancho de achado + produto + convite sutil" },
+    fala_reserva: { type: "string", description: "Fala reserva de até 16 palavras, com outro gancho" },
+    storyboard: { type: "array", items: quadro, minItems: 6, maxItems: 6 },
+    prompt_storyboard_imagem: { type: "string", description: "Prompt em inglês para gerar a imagem do storyboard (grade 2x3)" },
+    prompts_video: { type: "array", items: promptVideo, minItems: 1, maxItems: 2 },
     legenda: { type: "string" },
     hashtags: {
       type: "object",
@@ -184,16 +276,68 @@ export const ESQUEMA_RESULTADO = {
       },
       required: ["principais", "nicho", "descoberta", "estrategia"],
     },
+    observacoes: {
+      type: "string",
+      description: "Normalmente vazio. Só para avisar a usuária quando algo que ela pediu não pôde ser seguido por causa das regras. Não comente ajustes técnicos (contagem de palavras, caracteres).",
+    },
   },
-  required: ["prompts_video", "roteiros", "legenda", "hashtags"],
+  required: [
+    "titulo", "conceito", "texto_tela", "fala", "fala_reserva", "storyboard", "prompt_storyboard_imagem",
+    "prompts_video", "legenda", "hashtags", "observacoes",
+  ],
+};
+
+export type Quadro = {
+  numero: number;
+  clipe: number;
+  tempo: string;
+  enquadramento: string;
+  camera: string;
+  acao: string;
+  cenario: string;
+  luz_cor: string;
+  fala: string;
+  som: string;
 };
 
 export type ResultadoEstudio = {
-  prompts_video: { titulo: string; duracao: string; primeiro_segundo: string; prompt: string; conferir: string[] }[];
-  roteiros: { titulo: string; texto_tela: string; cenas: { tempo: string; acao: string }[]; fala: string; fala_reserva: string }[];
+  titulo: string;
+  conceito: string;
+  texto_tela: string;
+  fala: string;
+  fala_reserva: string;
+  storyboard: Quadro[];
+  prompt_storyboard_imagem: string;
+  prompts_video: { clipe: number; duracao: string; prompt: string; conferir: string[] }[];
   legenda: string;
   hashtags: { principais: string[]; nicho: string[]; descoberta: string[]; estrategia: string };
+  observacoes: string;
 };
+
+/** Storyboard em texto, para copiar e colar (ChatGPT, bloco de notas, editor). */
+export function storyboardEmTexto(r: ResultadoEstudio): string {
+  return [
+    `${r.titulo}: ${r.conceito}`,
+    `Texto na tela: ${r.texto_tela}`,
+    `Narração: ${r.fala}`,
+    "",
+    ...r.storyboard.map((q) =>
+      [
+        `QUADRO ${q.numero} (${q.tempo}${r.prompts_video.length > 1 ? `, clipe ${q.clipe}` : ""})`,
+        `Enquadramento: ${q.enquadramento}`,
+        `Câmera: ${q.camera}`,
+        `Ação: ${q.acao}`,
+        `Cenário: ${q.cenario}`,
+        `Luz e cor: ${q.luz_cor}`,
+        q.fala ? `Fala: "${q.fala}"` : null,
+        `Som: ${q.som}`,
+        "",
+      ]
+        .filter((l) => l !== null)
+        .join("\n"),
+    ),
+  ].join("\n");
+}
 
 const contarPalavras = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
 
@@ -205,19 +349,23 @@ function falaDoPrompt(prompt: string): string | null {
 /** Confere as regras que dá para medir. Devolve a lista de problemas (vazia = tudo certo). */
 export function conferirResultado(r: ResultadoEstudio): string[] {
   const problemas: string[] = [];
+  const proibidas = (texto: string) => {
+    const minusculo = texto.toLowerCase();
+    return PALAVRAS_PROIBIDAS.filter((w) => new RegExp(`(^|[^\\p{L}])${w}([^\\p{L}]|$)`, "u").test(minusculo));
+  };
+  const varios = r.prompts_video.length > 1;
   r.prompts_video.forEach((p, i) => {
-    const n = i + 1;
-    if (p.prompt.length > LIMITE_PROMPT) problemas.push(`Prompt ${n} tem ${p.prompt.length} caracteres (máximo ${LIMITE_PROMPT}).`);
-    const minusculo = p.prompt.toLowerCase();
-    const achadas = PALAVRAS_PROIBIDAS.filter((w) => new RegExp(`(^|[^\\p{L}])${w}([^\\p{L}]|$)`, "u").test(minusculo));
-    if (achadas.length) problemas.push(`Prompt ${n} usa palavras proibidas: ${achadas.join(", ")}.`);
-    if (!p.prompt.trim().endsWith(FECHO_PROMPT)) problemas.push(`Prompt ${n} não termina com a frase obrigatória.`);
+    const n = varios ? ` do clipe ${i + 1}` : "";
+    if (p.prompt.length > LIMITE_PROMPT) problemas.push(`O prompt${n} tem ${p.prompt.length} caracteres (máximo ${LIMITE_PROMPT}).`);
+    const achadas = proibidas(p.prompt);
+    if (achadas.length) problemas.push(`O prompt${n} usa palavras proibidas: ${achadas.join(", ")}.`);
+    if (!p.prompt.trim().endsWith(FECHO_PROMPT)) problemas.push(`O prompt${n} não termina com a frase obrigatória.`);
     const fala = falaDoPrompt(p.prompt.replace(FECHO_PROMPT, ""));
-    if (fala && contarPalavras(fala) > LIMITE_FALA) problemas.push(`A fala do prompt ${n} tem ${contarPalavras(fala)} palavras (máximo ${LIMITE_FALA}).`);
+    if (fala && contarPalavras(fala) > LIMITE_FALA) problemas.push(`A fala do prompt${n} tem ${contarPalavras(fala)} palavras (máximo ${LIMITE_FALA}).`);
   });
-  r.roteiros.forEach((s, i) => {
-    if (contarPalavras(s.fala) > LIMITE_FALA) problemas.push(`A fala do roteiro ${i + 1} tem ${contarPalavras(s.fala)} palavras (máximo ${LIMITE_FALA}).`);
-  });
+  if (!varios && contarPalavras(r.fala) > LIMITE_FALA) problemas.push(`A narração tem ${contarPalavras(r.fala)} palavras (máximo ${LIMITE_FALA}).`);
+  if (r.storyboard.length !== 6) problemas.push(`O storyboard tem ${r.storyboard.length} quadros (são 6).`);
+  if (r.prompt_storyboard_imagem.length > 1500) problemas.push(`O prompt da imagem do storyboard tem ${r.prompt_storyboard_imagem.length} caracteres (máximo 1500).`);
   const todas = [...r.hashtags.principais, ...r.hashtags.nicho, ...r.hashtags.descoberta].map((h) => h.toLowerCase());
   const vetadas = todas.filter((h) => /^#?(shopee|tiktokshop|tiktok|fyp|foryou|viral)$/.test(h));
   if (vetadas.length) problemas.push(`Hashtags vetadas: ${vetadas.join(", ")}.`);

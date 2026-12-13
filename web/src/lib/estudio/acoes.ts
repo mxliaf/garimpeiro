@@ -1,24 +1,93 @@
 "use server";
 
 import { z } from "zod";
-import { gerarPacote } from "@/lib/estudio/gerar";
-import { LISTA_TIPOS, type DadosProduto, type ResultadoEstudio } from "@/lib/estudio/instrucoes";
+import { gerarPacote, type Modo } from "@/lib/estudio/gerar";
+import {
+  LISTA_ESTILOS,
+  LISTA_TIPOS,
+  type DadosProduto,
+  type EstiloVisual,
+  type ResultadoEstudio,
+  type TipoVideo,
+} from "@/lib/estudio/instrucoes";
 import { supabaseServidor } from "@/lib/supabase/server";
+
+type Extras = {
+  avisos?: string[];
+  usou_foto?: boolean;
+  estilo?: EstiloVisual;
+  versao?: number;
+  refinado_de?: string;
+  pedido_ajuste?: string;
+};
+
+/** Pacotes antigos (antes do storyboard) tinham 3 prompts e 3 roteiros. */
+export type ResultadoAntigo = {
+  prompts_video: { titulo: string; duracao: string; primeiro_segundo: string; prompt: string; conferir: string[] }[];
+  roteiros?: unknown[];
+  legenda: string;
+  hashtags: ResultadoEstudio["hashtags"];
+};
 
 export type Conteudo = {
   id: string;
   tipo_video: string;
   modelo: string | null;
   criado_em: string;
-  resultado: ResultadoEstudio & { avisos?: string[]; usou_foto?: boolean };
+  resultado: (ResultadoEstudio | ResultadoAntigo) & Extras;
 };
 
 export type RespostaGerar = { ok: true; conteudo: Conteudo } | { ok: false; erro: string };
+
+type Supabase = Awaited<ReturnType<typeof supabaseServidor>>;
+type Alvo = { produtoId?: string; viralSlug?: string };
+
+async function carregarProduto(supabase: Supabase, { produtoId, viralSlug }: Alvo) {
+  if (produtoId) {
+    const { data } = await supabase
+      .from("produtos")
+      .select("titulo, descricao, loja, nicho, vendas, avaliacao, fonte, imagem_url")
+      .eq("id", produtoId)
+      .maybeSingle();
+    return data as (DadosProduto & { imagem_url?: string | null }) | null;
+  }
+  // viral da gringa: a capa do vídeo mais visto mostra o produto em uso
+  const { data } = await supabase
+    .from("virais_ranking")
+    .select("nome, nome_en, descricao, nicho, capa")
+    .eq("slug", viralSlug!)
+    .maybeSingle();
+  if (!data) return null;
+  return {
+    titulo: data.nome_en ? `${data.nome} (${data.nome_en})` : data.nome,
+    descricao: [data.descricao, "Produto viral em vídeos dos EUA/gringa; a imagem é a capa de um desses vídeos (o produto aparece em uso)."]
+      .filter(Boolean)
+      .join(" "),
+    nicho: data.nicho,
+    imagem_url: data.capa,
+  } as DadosProduto & { imagem_url?: string | null };
+}
+
+function mensagemDeErro(erro: unknown): string {
+  const msg = erro instanceof Error ? erro.message : String(erro);
+  console.error("estudio: falha ao gerar", msg);
+  if (/abort|timeout/i.test(msg)) return "A IA demorou demais. Tente de novo ou use o modo Rápido.";
+  if (/429|quota|exhausted/i.test(msg)) return "Chegou no limite grátis do Gemini por agora. Espere um minuto e tente de novo.";
+  if (/503|unavailable|high demand|overloaded/i.test(msg)) return "O Gemini está lotado agora. Tente de novo em alguns minutos.";
+  return "A IA não conseguiu gerar agora. Tente de novo.";
+}
+
+async function exigirSessao() {
+  const supabase = await supabaseServidor();
+  const { data: sessao } = await supabase.auth.getClaims();
+  return sessao?.claims ? supabase : null;
+}
 
 const Pedido = z.object({
   produtoId: z.uuid().optional(),
   viralSlug: z.string().regex(/^[a-z0-9-]{1,120}$/).optional(),
   tipo: z.enum(LISTA_TIPOS as [string, ...string[]]),
+  estilo: z.enum(LISTA_ESTILOS as [string, ...string[]]),
   modo: z.enum(["caprichado", "rapido"]),
   observacao: z.string().trim().max(500).optional(),
 });
@@ -26,39 +95,12 @@ const Pedido = z.object({
 export async function gerarConteudo(entrada: z.input<typeof Pedido>): Promise<RespostaGerar> {
   const lido = Pedido.safeParse(entrada);
   if (!lido.success) return { ok: false, erro: "Pedido inválido." };
-  const { produtoId, viralSlug, tipo, modo, observacao } = lido.data;
+  const { produtoId, viralSlug, tipo, estilo, modo, observacao } = lido.data;
   if (!produtoId === !viralSlug) return { ok: false, erro: "Pedido inválido." };
 
-  const supabase = await supabaseServidor();
-  const { data: sessao } = await supabase.auth.getClaims();
-  if (!sessao?.claims) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
-
-  let produto: (DadosProduto & { imagem_url?: string | null }) | null = null;
-  if (produtoId) {
-    const { data } = await supabase
-      .from("produtos")
-      .select("titulo, descricao, loja, nicho, vendas, avaliacao, fonte, imagem_url")
-      .eq("id", produtoId)
-      .maybeSingle();
-    produto = data;
-  } else {
-    // viral da gringa: a capa do vídeo mais visto mostra o produto em uso
-    const { data } = await supabase
-      .from("virais_ranking")
-      .select("nome, nome_en, descricao, nicho, capa")
-      .eq("slug", viralSlug!)
-      .maybeSingle();
-    if (data) {
-      produto = {
-        titulo: data.nome_en ? `${data.nome} (${data.nome_en})` : data.nome,
-        descricao: [data.descricao, "Produto viral em vídeos dos EUA/gringa; a imagem é a capa de um desses vídeos (o produto aparece em uso)."]
-          .filter(Boolean)
-          .join(" "),
-        nicho: data.nicho,
-        imagem_url: data.capa,
-      };
-    }
-  }
+  const supabase = await exigirSessao();
+  if (!supabase) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
+  const produto = await carregarProduto(supabase, { produtoId, viralSlug });
   if (!produto) return { ok: false, erro: "Produto não encontrado." };
 
   let pacote;
@@ -66,19 +108,67 @@ export async function gerarConteudo(entrada: z.input<typeof Pedido>): Promise<Re
     pacote = await gerarPacote({
       produto,
       imagemUrl: produto.imagem_url,
-      tipo: tipo as (typeof LISTA_TIPOS)[number],
+      tipo: tipo as TipoVideo,
+      estilo: estilo as EstiloVisual,
       modo,
       observacao: observacao || undefined,
     });
   } catch (erro) {
-    const msg = erro instanceof Error ? erro.message : String(erro);
-    console.error("estudio: falha ao gerar", msg);
-    if (/abort|timeout/i.test(msg)) return { ok: false, erro: "A IA demorou demais. Tente de novo ou use o modo Rápido." };
-    if (/429|quota|exhausted/i.test(msg)) return { ok: false, erro: "Chegou no limite grátis do Gemini por agora. Espere um minuto e tente de novo." };
-    if (/503|unavailable|high demand|overloaded/i.test(msg)) return { ok: false, erro: "O Gemini está lotado agora. Tente de novo em alguns minutos." };
-    return { ok: false, erro: "A IA não conseguiu gerar agora. Tente de novo." };
+    return { ok: false, erro: mensagemDeErro(erro) };
   }
+  return salvar(supabase, { produtoId, viralSlug }, tipo, pacote, { estilo: estilo as EstiloVisual, versao: 1 });
+}
 
+const Ajuste = z.object({
+  conteudoId: z.uuid(),
+  pedido: z.string().trim().min(3).max(1000),
+  modo: z.enum(["caprichado", "rapido"]),
+});
+
+/** Refinar: a usuária diz o que mudar e sai uma nova versão (storyboard e prompts refeitos). */
+export async function refinarConteudo(entrada: z.input<typeof Ajuste>): Promise<RespostaGerar> {
+  const lido = Ajuste.safeParse(entrada);
+  if (!lido.success) return { ok: false, erro: "Escreva o que você quer mudar." };
+  const { conteudoId, pedido, modo } = lido.data;
+
+  const supabase = await exigirSessao();
+  if (!supabase) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
+  const { data: base } = await supabase
+    .from("conteudos")
+    .select("id, produto_id, viral_slug, tipo_video, resultado")
+    .eq("id", conteudoId)
+    .maybeSingle();
+  if (!base) return { ok: false, erro: "Versão não encontrada." };
+  const anterior = base.resultado as ResultadoEstudio & Extras;
+  if (!Array.isArray(anterior.storyboard)) return { ok: false, erro: "Esse pacote é do formato antigo. Gere um novo para poder refinar." };
+
+  const alvo = { produtoId: base.produto_id ?? undefined, viralSlug: base.viral_slug ?? undefined };
+  const produto = await carregarProduto(supabase, alvo);
+  if (!produto) return { ok: false, erro: "Produto não encontrado." };
+  const estilo = (LISTA_ESTILOS.includes(anterior.estilo as EstiloVisual) ? anterior.estilo : "ugc_caseiro") as EstiloVisual;
+  const tipo = (LISTA_TIPOS.includes(base.tipo_video as TipoVideo) ? base.tipo_video : "review") as TipoVideo;
+
+  let pacote;
+  try {
+    pacote = await gerarPacote({ produto, imagemUrl: produto.imagem_url, tipo, estilo, modo, anterior: { resultado: anterior, pedido } });
+  } catch (erro) {
+    return { ok: false, erro: mensagemDeErro(erro) };
+  }
+  return salvar(supabase, alvo, tipo, pacote, {
+    estilo,
+    versao: (anterior.versao ?? 1) + 1,
+    refinado_de: base.id,
+    pedido_ajuste: pedido,
+  });
+}
+
+async function salvar(
+  supabase: Supabase,
+  { produtoId, viralSlug }: Alvo,
+  tipo: string,
+  pacote: Awaited<ReturnType<typeof gerarPacote>>,
+  extras: Extras,
+): Promise<RespostaGerar> {
   const { data: salvo, error } = await supabase
     .from("conteudos")
     .insert({
@@ -86,7 +176,7 @@ export async function gerarConteudo(entrada: z.input<typeof Pedido>): Promise<Re
       viral_slug: viralSlug ?? null,
       tipo_video: tipo,
       modelo: pacote.modelo,
-      resultado: { ...pacote.resultado, avisos: pacote.avisos, usou_foto: pacote.usouFoto },
+      resultado: { ...pacote.resultado, ...extras, avisos: pacote.avisos, usou_foto: pacote.usouFoto },
     })
     .select("id, tipo_video, modelo, criado_em, resultado")
     .single();
@@ -96,3 +186,5 @@ export async function gerarConteudo(entrada: z.input<typeof Pedido>): Promise<Re
   }
   return { ok: true, conteudo: salvo as Conteudo };
 }
+
+export type { Modo };
