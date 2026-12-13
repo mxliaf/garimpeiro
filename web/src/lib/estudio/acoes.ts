@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { detalhesDoProduto, fotosDoProduto, garantirFicha, legendasDe } from "@/lib/estudio/ficha";
 import { gerarPacote, type Modo } from "@/lib/estudio/gerar";
+import { sugerirOpcoes, type SugestaoEstudio } from "@/lib/estudio/sugerir";
 import {
   DESTINOS,
   LISTA_DESTINOS,
@@ -26,6 +27,7 @@ type Extras = {
   versao?: number;
   refinado_de?: string;
   pedido_ajuste?: string;
+  referencias?: number;
 };
 
 /** Pacotes antigos (antes do storyboard) tinham 3 prompts e 3 roteiros. */
@@ -64,6 +66,9 @@ async function carregarProduto(supabase: Supabase, { produtoId, viralSlug }: Alv
       imagem_url,
       fotos: fotosDoProduto(imagem_url, dados_brutos),
       legendas: legendasDe(dados_brutos),
+      ideia: typeof (dados_brutos as Record<string, unknown> | null)?.ideia_video === "string"
+        ? ((dados_brutos as Record<string, unknown>).ideia_video as string)
+        : null,
     };
   }
   // viral da gringa: a capa do vídeo mais visto mostra o produto em uso
@@ -82,7 +87,8 @@ async function carregarProduto(supabase: Supabase, { produtoId, viralSlug }: Alv
     imagem_url: data.capa,
     fotos: data.capa ? [data.capa] : [],
     legendas: {} as Record<string, string>,
-  } as DadosProduto & { imagem_url?: string | null; fotos: string[]; legendas: Record<string, string> };
+    ideia: null,
+  } as DadosProduto & { imagem_url?: string | null; fotos: string[]; legendas: Record<string, string>; ideia: string | null };
 }
 
 function mensagemDeErro(erro: unknown): string {
@@ -147,9 +153,47 @@ export async function gerarConteudo(entrada: z.input<typeof Pedido>): Promise<Re
   });
 }
 
+const PedidoSugestao = z.object({
+  produtoId: z.uuid().optional(),
+  viralSlug: z.string().regex(/^[a-z0-9-]{1,120}$/).optional(),
+});
+
+export type RespostaSugestao = { ok: true; sugestao: SugestaoEstudio } | { ok: false; erro: string };
+
+/** Antes de gerar: a IA lê o produto e sugere tipo, estilo, modo e um pedido extra (fica guardada no produto). */
+export async function sugerirParaEstudio(entrada: z.input<typeof PedidoSugestao>): Promise<RespostaSugestao> {
+  const lido = PedidoSugestao.safeParse(entrada);
+  if (!lido.success || !lido.data.produtoId === !lido.data.viralSlug) return { ok: false, erro: "Pedido inválido." };
+  const { produtoId, viralSlug } = lido.data;
+  const supabase = await exigirSessao();
+  if (!supabase) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
+  const produto = await carregarProduto(supabase, { produtoId, viralSlug });
+  if (!produto) return { ok: false, erro: "Produto não encontrado." };
+
+  const ficha = produtoId ? await garantirFicha(supabase, produtoId).catch(() => null) : null;
+  let sugestao: SugestaoEstudio;
+  try {
+    sugestao = await sugerirOpcoes(produto, { ficha: ficha?.texto, ideia: produto.ideia });
+  } catch (erro) {
+    return { ok: false, erro: mensagemDeErro(erro) };
+  }
+  if (produtoId) {
+    const { data } = await supabase.from("produtos").select("dados_brutos").eq("id", produtoId).maybeSingle();
+    await supabase
+      .from("produtos")
+      .update({ dados_brutos: { ...((data?.dados_brutos as Record<string, unknown>) ?? {}), sugestao_estudio: sugestao } })
+      .eq("id", produtoId);
+  }
+  return { ok: true, sugestao };
+}
+
+const IMAGEM_REFERENCIA = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/;
+
 const Ajuste = z.object({
   conteudoId: z.uuid(),
   pedido: z.string().trim().max(1000),
+  // até 3 imagens de inspiração, já comprimidas no navegador
+  referencias: z.array(z.string().max(1_100_000).regex(IMAGEM_REFERENCIA)).max(3).optional(),
   destino: z.enum(LISTA_DESTINOS as [string, ...string[]]),
   modo: z.enum(["caprichado", "rapido"]),
 });
@@ -178,8 +222,15 @@ export async function refinarConteudo(entrada: z.input<typeof Ajuste>): Promise<
   const estilo = (LISTA_ESTILOS.includes(anterior.estilo as EstiloVisual) ? anterior.estilo : "ugc_caseiro") as EstiloVisual;
   const destinoAnterior = anterior.destino ?? "youtube_create";
   // só trocar o destino (ex.: levar para o Flow) já é um ajuste válido, mesmo sem texto
+  const referencias = (lido.data.referencias ?? []).map((url) => {
+    const [, mimeType, data] = url.match(IMAGEM_REFERENCIA)!;
+    return { mimeType, data };
+  });
   const pedido =
     lido.data.pedido ||
+    (referencias.length
+      ? "Siga as imagens de referência que anexei (cena, pose, suporte e enquadramento), mantendo o produto igual."
+      : "") ||
     (destino !== destinoAnterior
       ? `Mantenha o storyboard e refaça os prompts de vídeo para o ${DESTINOS[destino].nome}, no tamanho e no nível de detalhe desse destino.`
       : "");
@@ -189,7 +240,7 @@ export async function refinarConteudo(entrada: z.input<typeof Ajuste>): Promise<
   const ficha = alvo.produtoId ? await garantirFicha(supabase, alvo.produtoId).catch(() => null) : null;
   let pacote;
   try {
-    pacote = await gerarPacote({ produto, fotos: produto.fotos, legendas: produto.legendas, ficha, tipo, estilo, destino, modo, anterior: { resultado: anterior, pedido } });
+    pacote = await gerarPacote({ produto, fotos: produto.fotos, legendas: produto.legendas, ficha, tipo, estilo, destino, modo, anterior: { resultado: anterior, pedido }, referencias });
   } catch (erro) {
     return { ok: false, erro: mensagemDeErro(erro) };
   }
@@ -200,6 +251,7 @@ export async function refinarConteudo(entrada: z.input<typeof Ajuste>): Promise<
     refinado_de: base.id,
     pedido_ajuste: pedido,
     usou_ficha: Boolean(ficha),
+    ...(referencias.length ? { referencias: referencias.length } : {}),
   });
 }
 
@@ -228,4 +280,4 @@ async function salvar(
   return { ok: true, conteudo: salvo as Conteudo };
 }
 
-export type { Modo };
+export type { Modo, SugestaoEstudio };

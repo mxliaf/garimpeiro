@@ -8,7 +8,11 @@ import {
   DESTINOS,
   PALAVRAS_PROIBIDAS,
   INSTRUCOES_SISTEMA,
+  NARRACAO_CURTA,
+  TRAVA_CURTA,
   conferirResultado,
+  encaixarPrompt,
+  garantirFraseDoProduto,
   montarPedido,
   type DadosProduto,
   type Destino,
@@ -101,8 +105,10 @@ async function ajustarPrompts(r: ResultadoEstudio, destino: Destino, frase?: str
                       "Reescreva este prompt de vídeo em inglês corrigindo os problemas abaixo. Devolva SÓ o prompt, sem aspas extras nem comentários.",
                       destino === "google_flow"
                         ? "- Tamanho entre 1.600 e 2.700 caracteres contando espaços. Se estiver curto, detalhe com base no storyboard abaixo: produto (cor, material, acabamento), cenário, luz, câmera (lente, altura, um único movimento contínuo), cada quadro com seu tempo e ação, e o som ambiente. Se estiver longo, corte adjetivos."
-                        : `- Máximo ${limite - Math.round(limite * 0.05)} caracteres contando espaços: corte adjetivos e junte os trechos de tempo; mantenha a ordem das ações.`,
-                      "- Mantenha IGUAIS: a primeira frase de trava, a narração entre aspas (em português) e a frase final.",
+                        : `- Máximo ${limite - 80} caracteres contando espaços: corte adjetivos, deixe o cenário em até 8 palavras e junte as ações em 3 trechos de tempo; mantenha a ordem das ações.`,
+                      destino === "google_flow"
+                        ? "- Mantenha IGUAIS: a primeira frase de trava, a narração entre aspas (em português) e a frase final."
+                        : `- Comece com esta trava curta (troque <product> pelo nome curto em inglês): ${TRAVA_CURTA}\n- A narração usa esta abertura curta: ${NARRACAO_CURTA} "<a mesma fala entre aspas, em português, sem mudar nenhuma palavra>"`,
                       destino === "google_flow" && frase
                         ? `- Logo depois da primeira frase, o prompt precisa trazer EXATAMENTE esta frase do produto, inteira, começando com "Product: ": ${frase}`
                         : "",
@@ -157,16 +163,24 @@ export async function gerarPacote(opcoes: {
   modo: Modo;
   observacao?: string;
   anterior?: PacoteAnterior;
+  /** imagens que a usuária anexou como inspiração (não são o produto) */
+  referencias?: { mimeType: string; data: string }[];
 }): Promise<PacoteGerado> {
   let modelo = opcoes.modo === "rapido" ? MODELO_RAPIDO : MODELO_GEMINI;
   const imagens = await baixarFotos(opcoes.fotos ?? [], undefined, opcoes.legendas);
   const nFotos = contarFotos(imagens);
+  const referencias = (opcoes.referencias ?? []).flatMap((r, i): Part[] => [
+    { text: `Referência da usuária ${i + 1} (inspiração de cena, pose ou enquadramento; NÃO é o produto):` },
+    { inlineData: r },
+  ]);
   const partes: Part[] = [
     ...imagens,
+    ...referencias,
     {
       text: montarPedido(opcoes.produto, opcoes.tipo, opcoes.estilo, opcoes.destino, opcoes.observacao, opcoes.anterior, {
         ficha: opcoes.ficha ?? undefined,
         fotos: nFotos,
+        referencias: opcoes.referencias?.length,
       }),
     },
   ];
@@ -183,12 +197,21 @@ export async function gerarPacote(opcoes: {
     resultado = await chamar(modelo, partes, 60_000);
   }
   const frase = opcoes.ficha?.frase_en;
-  resultado = await ajustarPrompts(resultado, opcoes.destino, frase);
+  const limite = DESTINOS[opcoes.destino].limite;
+  // garantia final do tamanho: se a IA não conseguiu encurtar, o app encaixa sem perder trava, fala e frase final
+  const encaixar = (r: ResultadoEstudio): ResultadoEstudio => ({
+    ...r,
+    prompts_video: r.prompts_video.map((p) => {
+      const comProduto = garantirFraseDoProduto(p.prompt, frase, limite);
+      return { ...p, prompt: comProduto.length > limite ? encaixarPrompt(comProduto, limite) : comProduto };
+    }),
+  });
+  resultado = encaixar(await ajustarPrompts(resultado, opcoes.destino, frase));
   let problemas = conferirResultado(resultado, opcoes.destino, frase);
 
   if (problemas.length) {
     try {
-      const corrigido = await chamar(
+      let corrigido = await chamar(
         MODELO_RAPIDO,
         [
           {
@@ -203,7 +226,7 @@ export async function gerarPacote(opcoes: {
         ],
         60_000,
       );
-      const restantes = conferirResultado(corrigido, opcoes.destino, frase);
+      const restantes = conferirResultado((corrigido = encaixar(corrigido)), opcoes.destino, frase);
       if (restantes.length < problemas.length) {
         resultado = corrigido;
         problemas = restantes;

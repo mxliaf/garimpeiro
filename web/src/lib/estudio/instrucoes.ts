@@ -113,7 +113,7 @@ export const DESTINOS = {
     nome: "YouTube Create",
     resumo: "Prompt enxuto, até 900 caracteres",
     limite: LIMITE_PROMPT,
-    guia: "YouTube Create: cada prompt tem NO MÁXIMO 900 caracteres (o app corta o resto).",
+    guia: "YouTube Create: cada prompt tem NO MÁXIMO 900 caracteres contando espaços (mire em 750 a 850). Use a TRAVA CURTA e a NARRAÇÃO CURTA.",
   },
   google_flow: {
     nome: "Google Flow",
@@ -130,6 +130,15 @@ export const limiteDoDestino = (d?: string) => DESTINOS[d as Destino]?.limite ??
 export const LIMITE_FALA = 24;
 export const FECHO_PROMPT =
   "No on-screen text, no captions, no logos. No music. Do not alter the product's characteristics.";
+
+/** Trava e abertura da narração: a versão longa é do Google Flow; a curta cabe nos 900 do YouTube Create. */
+export const TRAVA_LONGA =
+  "9:16 vertical video, photorealistic. The <product> is EXACTLY the one in the reference image: same shape, proportions, size, color, material and details; do not redesign, add or remove anything. The image prevails over the text.";
+export const TRAVA_CURTA =
+  "9:16 vertical video, photorealistic. The <product> is EXACTLY the one in the reference image: same shape, color, material and details; change nothing.";
+export const NARRACAO_LONGA =
+  "Off-screen narration, Brazilian female voice, upbeat and natural, calm pace, every word fully spoken, ending before the last second:";
+export const NARRACAO_CURTA = "Off-screen narration, Brazilian female voice, upbeat, every word fully spoken:";
 
 export const INSTRUCOES_SISTEMA = `
 Você é roteirista de vídeos curtos de afiliados da Shopee e do TikTok Shop no Brasil e especialista em prompts para geradores de vídeo por IA (Veo / YouTube Create / Google Flow, que recebem foto(s) de referência do produto + um prompt).
@@ -174,9 +183,9 @@ STORYBOARD (primeiro você planeja, depois escreve os prompts a partir dele)
 PROMPTS DE VÍDEO (em inglês, escritos A PARTIR do storyboard)
 - Um prompt por clipe: 1 prompt para 12 a 15 s; 2 prompts para 20 s (um por clipe de 10 s, cada um funcionando sozinho).
 - O tamanho e o detalhe dependem do DESTINO DOS PROMPTS informado no pedido:
-  • YouTube Create: NO MÁXIMO 900 caracteres contando espaços (mire em 750 a 880). O prompt é um RESUMO filmável do storyboard: agrupe os 6 quadros em 3 ou 4 trechos de tempo, cada um com no máximo 12 palavras. A trava, a narração e a frase final já ocupam uns 520 caracteres; sobram uns 350 para o produto, o estilo e os trechos. Corte adjetivos antes de passar de 900.
+  • YouTube Create: NO MÁXIMO 900 caracteres contando espaços (mire em 750 a 850; passar de 900 é erro grave). O prompt é um RESUMO filmável do storyboard: agrupe os 6 quadros em 3 trechos de tempo, cada um com no máximo 12 palavras. Use a TRAVA CURTA e a NARRAÇÃO CURTA: junto com a fala e a frase final elas ocupam uns 450 caracteres; sobram uns 400 para o produto (até 150), o estilo (até 60) e os trechos. Corte adjetivos antes de passar de 850.
   • Google Flow: de 1.500 a 2.800 caracteres (nunca mais de 3.000). Aqui detalhe tudo: o produto com cor, material, acabamento, contagens e proporção; o cenário com superfície, objetos de apoio e fundo; a luz (direção, temperatura, sombras); a câmera (lente aproximada, altura, ângulo, velocidade do movimento); os 6 quadros um a um, cada um com o seu tempo, a ação exata das mãos e do produto e o que muda no enquadramento; o som (ambiente e efeitos do produto, sem música); a narração; e o que NÃO pode acontecer (o produto mudar de forma ou cor, aparecer texto, cortes). Ainda é UMA tomada contínua, com UM único movimento de câmera do começo ao fim (descreva como ele evolui, sem trocar de movimento a cada trecho).
-- Ordem (nos dois destinos): (1) trava: "9:16 vertical video, photorealistic. The <product> is EXACTLY the one in the reference image: same shape, proportions, size, color, material and details; do not redesign, add or remove anything. The image prevails over the text." (2) o produto numa frase densa: cor com o que ela NÃO é, contagens em MAIÚSCULAS ("EXACTLY 3 compartments"), material visível. (3) estilo, cenário e luz do storyboard numa frase curta. (4) a tomada seguindo os quadros em ordem, com tempos ("0-3s: ...; 3-7s: ..."), com UM movimento de câmera contínuo (no Flow, um trecho por quadro, com detalhes). (5) a narração: Off-screen narration, Brazilian female voice, upbeat and natural, calm pace, every word fully spoken, ending before the last second: "<fala em português>". (6) termina EXATAMENTE com: "${FECHO_PROMPT}"
+- Ordem (nos dois destinos): (1) trava. Google Flow: "${TRAVA_LONGA}" YouTube Create (TRAVA CURTA): "${TRAVA_CURTA}" (2) o produto numa frase densa começando com "Product: ": cor com o que ela NÃO é, contagens em MAIÚSCULAS ("EXACTLY 3 compartments"), material visível. (3) estilo, cenário e luz do storyboard numa frase curta. (4) a tomada seguindo os quadros em ordem, com tempos ("0-3s: ...; 3-7s: ..."), com UM movimento de câmera contínuo (no Flow, um trecho por quadro, com detalhes). (5) a narração. Google Flow: ${NARRACAO_LONGA} "<fala em português>". YouTube Create (NARRAÇÃO CURTA): ${NARRACAO_CURTA} "<fala em português>". (Para produto masculino, male voice.) (6) termina EXATAMENTE com: "${FECHO_PROMPT}"
 - Títulos, storyboard, fala e legenda em português com acentuação correta (crianças, não "criancas"); só as hashtags ficam sem acento.
 - A fala tem de 14 a 24 palavras (cabe em 12 a 15 s sem a voz cortar), palavras fáceis de pronunciar, sem números com unidade, sem siglas e sem estrangeirismos. No vídeo de 20 s, cada clipe tem a sua fala de até 18 palavras.
 - VOCABULÁRIO PROIBIDO nos prompts em inglês (o gerador recusa, mesmo em frase negativa): corpo e partes do corpo (body, skin, legs, feet, waist, hips, chin, neck, shoulders, arms, chest), nude (use "light beige"), tight, bare, sensual, transparent (use "clear"), close-up de rosto. Pessoa só como "a model", descrita de forma neutra. Mãos podem.
@@ -208,6 +217,21 @@ export type DadosProduto = {
 
 export type PacoteAnterior = { resultado: ResultadoEstudio; pedido: string };
 
+/** Sapato, sandália, tênis…: pede a cena do expositor (o filtro recusa pés e pernas, então o calçado brilha sozinho). */
+export const ehCalcado = (p: Pick<DadosProduto, "titulo" | "nicho">) =>
+  !/\b(organizador|sapateira|prateleira|palmilhas?|cadar[cç]os?|meias?|limpador|protetor|capa)\b/i.test(p.titulo) &&
+  /\b(sand[aá]lias?|sapat(o|os|ilha|ilhas)|scarpins?|t[eê]nis|botas?|botinhas?|coturnos?|chinel(o|os)|tamancos?|rasteirinhas?|rasteiras?|papetes?|mocassi[mn]s?|mules?|cal[cç]ados?|salto alto|peep ?toe|slides?|crocs|anabela)\b/i.test(
+    p.titulo,
+  );
+
+export const CENA_CALCADO = [
+  "IDEIA DE CENA PARA CALÇADO (use como cena principal ou como o momento final, a menos que a usuária peça outra coisa):",
+  "- O calçado fica LEVANTADO por um suporte de acrílico cristal quase invisível (clear acrylic shoe stand), preso por dentro, com o salto no alto e o bico inclinado para baixo, quase tocando a base, como se flutuasse.",
+  "- O suporte fica em cima de um expositor giratório redondo e espelhado (round mirrored rotating turntable), que gira devagar e mostra o calçado por todos os lados; o espelho reflete a sola e o brilho dos detalhes.",
+  "- Pode começar com mãos colocando o calçado no suporte e depois soltar; o giro do expositor faz a revelação (a câmera fica quase parada, com um slow push-in leve).",
+  "- No prompt de vídeo (inglês), mesmo no resumido, mantenha esta cena com estas palavras: \"held up at the heel by a clear acrylic stand, toe tilted down as if floating, on a round mirrored turntable slowly rotating, reflections on the mirror\". Nunca mostre pés ou pernas (o filtro recusa); o calçado aparece sozinho.",
+].join("\n");
+
 export function montarPedido(
   p: DadosProduto,
   tipo: TipoVideo,
@@ -215,7 +239,7 @@ export function montarPedido(
   destino: Destino,
   observacao?: string,
   anterior?: PacoteAnterior,
-  visual?: { ficha?: { texto: string; frase_en: string }; fotos?: number },
+  visual?: { ficha?: { texto: string; frase_en: string }; fotos?: number; referencias?: number },
 ): string {
   const t = TIPOS_VIDEO[tipo];
   const e = ESTILOS[estilo];
@@ -243,10 +267,14 @@ export function montarPedido(
           `FRASE DO PRODUTO EM INGLÊS: ${visual.ficha.frase_en.slice(0, 600)}`,
           destino === "google_flow"
             ? "Na trava (item 1), chame o produto só pelo nome curto em inglês. Logo depois da trava, escreva a frase acima LITERALMENTE, inteira, como frase própria começando com \"Product: \" (item 2). Use a frase inteira também no prompt da imagem do storyboard."
-            : "Na trava (item 1), chame o produto só pelo nome curto em inglês. No item (2) dos prompts de vídeo, use essa frase resumida para caber nos 900 caracteres, mas sem perder a cor (com o que ela não é), as contagens em MAIÚSCULAS e os 2 detalhes mais marcantes. No prompt da imagem do storyboard, use a frase inteira.",
+            : "Na trava (item 1), chame o produto só pelo nome curto em inglês. O item (2) dos prompts de vídeo é OBRIGATÓRIO: uma frase própria começando com \"Product: \", com essa frase resumida (até 170 caracteres), sem perder a cor (com o que ela não é), as contagens em MAIÚSCULAS e os 2 detalhes mais marcantes. No prompt da imagem do storyboard, use a frase inteira.",
           "FIDELIDADE: no storyboard e nos prompts, o produto tem EXATAMENTE as cores, o formato, as peças, as contagens e os detalhes da ficha e da primeira foto. Não acrescente estampas, logos, acessórios, peças ou cores que não aparecem; não troque a cor por uma variação. Nas ações, mostre os detalhes da ficha (ex.: a fivela, a textura do tecido) em vez de qualidades genéricas.",
         ]
       : []),
+    ehCalcado(p) ? `\n${CENA_CALCADO}` : null,
+    visual?.referencias
+      ? `\nIMAGENS DE REFERÊNCIA DA USUÁRIA (${visual.referencias}, marcadas como "Referência da usuária"): copie delas a ideia de cena, pose, suporte, enquadramento, cenário ou luz, conforme o pedido. Elas NÃO são o produto: o produto continua EXATAMENTE o das fotos do anúncio e da ficha (nunca copie cor, formato ou detalhes do objeto que aparece na referência). Descreva a ideia em palavras nos prompts; o gerador de vídeo não vai receber essas imagens.`
+      : null,
     observacao ? `\nPEDIDO EXTRA DA USUÁRIA: ${observacao.slice(0, 500)}` : null,
   ];
   if (anterior) {
@@ -385,6 +413,82 @@ const contarPalavras = (t: string) => t.trim().split(/\s+/).filter(Boolean).leng
 function falaDoPrompt(prompt: string): string | null {
   const m = prompt.match(/"([^"]{3,})"[^"]*$/) ?? prompt.match(/“([^”]{3,})”/);
   return m ? m[1] : null;
+}
+
+/**
+ * Garante que o prompt caiba no limite sem perder a trava, a fala nem a frase final:
+ * 1) troca a trava e a abertura da narração pelas versões curtas;
+ * 2) tira frases do meio que não são o produto nem a tomada (as de estilo e cenário, das últimas para as primeiras);
+ * 3) se ainda passar, encurta a tomada no fim de um trecho de tempo (ou de uma palavra).
+ */
+export function encaixarPrompt(prompt: string, limite: number): string {
+  let p = prompt.replace(/\s+/g, " ").trim();
+  if (p.length <= limite) return p;
+  p = p
+    .replace(
+      /(The .+?) (is|are) EXACTLY the (one|ones) in the reference image: same shape, proportions, size, color, material and details; do not redesign, add or remove anything\. The image prevails over the text\./,
+      (_, nome, verbo, um) => `${nome} ${verbo} EXACTLY the ${um} in the reference image: same shape, color, material and details; change nothing.`,
+    )
+    .replace(/(Off-screen narration, Brazilian (?:female|male) voice)[^:"“]*:/, "$1, upbeat, every word fully spoken:");
+  if (p.length <= limite) return p;
+
+  // separa: começo (até o fim da trava), meio, narração + fecho
+  const iTrava = p.search(/(change nothing\.|The image prevails over the text\.)/);
+  const fimTrava = iTrava < 0 ? 0 : p.indexOf(".", iTrava) + 1;
+  let iNarracao = p.search(/Off-screen narration/);
+  if (iNarracao < 0) iNarracao = p.lastIndexOf(FECHO_PROMPT);
+  if (iNarracao <= fimTrava) return p.slice(0, limite);
+  const inicio = p.slice(0, fimTrava).trim();
+  const fim = p.slice(iNarracao).trim();
+  const frases = p.slice(fimTrava, iNarracao).trim().match(/[^.]+(?:\.(?=\s|$)|$)/g)?.map((f) => f.trim()).filter(Boolean) ?? [];
+  const montar = () => [inicio, ...frases, fim].join(" ");
+  const ehTomada = (f: string) => /\d+\s*-\s*\d+\s*s\b|\d+s:/.test(f);
+  // tira estilo e cenário primeiro, a câmera depois (nunca a 1ª frase, que é o produto, nem a tomada)
+  const ehCamera = (f: string) => /\b(shot|camera|push-in|pull-out|slider|dolly|arc)\b/i.test(f);
+  for (const tirar of [(f: string) => !ehTomada(f) && !ehCamera(f), (f: string) => !ehTomada(f)]) {
+    for (let i = frases.length - 1; i > 0 && montar().length > limite; i--) {
+      if (tirar(frases[i])) frases.splice(i, 1);
+    }
+  }
+  if (montar().length <= limite) return montar();
+  // encurta a tomada: fica com os primeiros trechos inteiros que couberem
+  const iTomada = frases.findIndex(ehTomada);
+  const alvo = iTomada >= 0 ? iTomada : frases.length - 1;
+  const sobra = limite - (montar().length - frases[alvo].length);
+  const trechos = frases[alvo].split(/;\s*/);
+  let curto = "";
+  for (const t of trechos) {
+    const proximo = curto ? `${curto}; ${t}` : t;
+    if (proximo.replace(/\.?$/, ".").length > sobra) break;
+    curto = proximo;
+  }
+  if (!curto) curto = frases[alvo].slice(0, Math.max(0, sobra - 1)).replace(/\s+\S*$/, "");
+  frases[alvo] = curto.replace(/[\s.;,]*$/, ".");
+  const final = montar();
+  return final.length <= limite ? final : `${inicio} ${frases[0] ?? ""}`.slice(0, limite - fim.length - 1).replace(/\s+\S*$/, "") + " " + fim;
+}
+
+/**
+ * O prompt precisa da frase do produto ("Product: …") logo depois da trava. Se a IA pulou,
+ * o app põe a frase da ficha visual (cortada no fim de uma palavra para caber no limite).
+ */
+export function garantirFraseDoProduto(prompt: string, frase: string | undefined, limite: number): string {
+  if (!frase?.trim() || /\bProduct:/.test(prompt)) return prompt;
+  const fimTrava = (() => {
+    const i = prompt.search(/(change nothing\.|The image prevails over the text\.)/);
+    return i < 0 ? -1 : prompt.indexOf(".", i) + 1;
+  })();
+  if (fimTrava <= 0) return prompt;
+  const espaco = Math.max(170, limite - prompt.length - 10);
+  let curta = frase.trim().replace(/\s+/g, " ");
+  if (curta.length > espaco) {
+    // corta no fim de uma parte da frase (vírgula), para não sobrar "and front straps fully"
+    const pedaco = curta.slice(0, espaco);
+    const virgula = pedaco.lastIndexOf(",");
+    curta = virgula >= 100 ? pedaco.slice(0, virgula) : pedaco.replace(/[\s,;:]+\S*$/, "");
+  }
+  curta = curta.replace(/[\s.,;:]*$/, ".");
+  return `${prompt.slice(0, fimTrava)} Product: ${curta} ${prompt.slice(fimTrava).trim()}`;
 }
 
 /** Confere as regras que dá para medir. Devolve a lista de problemas (vazia = tudo certo). */

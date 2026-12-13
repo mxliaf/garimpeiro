@@ -9,6 +9,7 @@ import { Estudio } from "@/components/estudio";
 import { Favorito } from "@/components/favorito";
 import { FotosProduto } from "@/components/fotos-produto";
 import { fichaDe, fotosDoProduto } from "@/lib/estudio/ficha";
+import { sugestaoDe } from "@/lib/estudio/sugerir";
 import type { Conteudo } from "@/lib/estudio/acoes";
 import { compacto as inteiro, real } from "@/lib/formato";
 
@@ -139,7 +140,12 @@ async function Produto({ id }: { id: string }) {
         inicial={{ fotos: fotosDoProduto(p.imagem_url, p.dados_brutos), capa: p.imagem_url, ficha: fichaDe(p.dados_brutos) }}
       />
 
-      <Estudio alvo={{ produtoId: p.id }} historico={(historico ?? []) as Conteudo[]} ideia={ideiaVideo} />
+      <Estudio
+        alvo={{ produtoId: p.id }}
+        historico={(historico ?? []) as Conteudo[]}
+        ideia={ideiaVideo}
+        sugestao={sugestaoDe(p.dados_brutos)}
+      />
     </>
   );
 }
