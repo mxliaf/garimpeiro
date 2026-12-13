@@ -1,0 +1,128 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { ArrowLeft, ExternalLink, ImageOff, Star } from "lucide-react";
+import { supabaseServidor } from "@/lib/supabase/server";
+import type { Conteudo } from "./actions";
+import { Estudio } from "./estudio";
+
+// O modo Caprichado do Gemini leva ~1 minuto; isto vale para as Server Actions da página.
+export const maxDuration = 300;
+
+const real = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const inteiro = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
+
+export default function PaginaProduto({ params }: PageProps<"/produtos/[id]">) {
+  return (
+    <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+      <Link href="/" className="inline-flex items-center gap-1.5 text-sm text-zinc-600 hover:text-zinc-900">
+        <ArrowLeft className="size-4" /> Início
+      </Link>
+      <Suspense fallback={<Esqueleto />}>{params.then(({ id }) => <Produto id={id} />)}</Suspense>
+    </main>
+  );
+}
+
+async function Produto({ id }: { id: string }) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const supabase = await supabaseServidor();
+  const { data: sessao } = await supabase.auth.getClaims();
+  if (!sessao?.claims) redirect("/login");
+
+  const [{ data: p }, { data: historico }] = await Promise.all([
+    supabase.from("produtos").select("*").eq("id", id).maybeSingle(),
+    supabase
+      .from("conteudos")
+      .select("id, tipo_video, modelo, criado_em, resultado")
+      .eq("produto_id", id)
+      .order("criado_em", { ascending: false })
+      .limit(20),
+  ]);
+  if (!p) notFound();
+
+  const link = p.link_afiliado || p.link_produto;
+  const selo =
+    p.fonte === "tiktok"
+      ? { texto: "TikTok Shop", cor: "bg-zinc-900 text-white" }
+      : p.fonte === "manual"
+        ? { texto: "Manual", cor: "bg-zinc-200 text-zinc-700" }
+        : { texto: "Shopee", cor: "bg-orange-500 text-white" };
+
+  return (
+    <>
+      <section className="grid gap-5 rounded-3xl bg-white p-4 ring-1 ring-zinc-200 sm:grid-cols-[260px_1fr] sm:p-5">
+        <div className="relative aspect-square overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-100">
+          {p.imagem_url ? (
+            // eslint-disable-next-line @next/next/no-img-element -- fotos vêm de vários sites (Shopee, TikTok)
+            <img src={p.imagem_url} alt={p.titulo} className="size-full object-contain" referrerPolicy="no-referrer" />
+          ) : (
+            <div className="grid size-full place-items-center text-zinc-300">
+              <ImageOff className="size-10" />
+            </div>
+          )}
+          <span className={`absolute left-2 top-2 rounded-full px-2.5 py-1 text-xs font-semibold ${selo.cor}`}>{selo.texto}</span>
+        </div>
+
+        <div className="flex flex-col gap-3">
+          <h1 className="text-xl font-semibold leading-snug sm:text-2xl">{p.titulo}</h1>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            {p.preco != null && <span className="text-2xl font-bold text-emerald-700">{real.format(p.preco)}</span>}
+            {p.preco_original != null && p.preco_original > (p.preco ?? 0) && (
+              <span className="text-sm text-zinc-400 line-through">{real.format(p.preco_original)}</span>
+            )}
+          </div>
+          <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+            <Dado rotulo="Comissão" valor={p.comissao_pct != null ? `${p.comissao_pct}%` : null} extra={p.comissao_valor != null ? real.format(p.comissao_valor) : null} />
+            <Dado rotulo="Vendidos" valor={p.vendas != null ? inteiro.format(p.vendas) : null} />
+            <Dado
+              rotulo="Avaliação"
+              valor={
+                p.avaliacao != null ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Star className="size-3.5 fill-amber-400 text-amber-400" />
+                    {String(p.avaliacao).replace(".", ",")}
+                  </span>
+                ) : null
+              }
+            />
+            <Dado rotulo="Loja" valor={p.loja} />
+          </dl>
+          {p.descricao && <p className="line-clamp-4 text-sm text-zinc-600">{p.descricao}</p>}
+          {link && (
+            <a
+              href={link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-auto inline-flex w-fit items-center gap-1.5 rounded-xl bg-zinc-100 px-3.5 py-2 text-sm font-medium hover:bg-zinc-200"
+            >
+              Ver na loja <ExternalLink className="size-4" />
+            </a>
+          )}
+        </div>
+      </section>
+
+      <Estudio produtoId={p.id} historico={(historico ?? []) as Conteudo[]} />
+    </>
+  );
+}
+
+function Dado({ rotulo, valor, extra }: { rotulo: string; valor: React.ReactNode; extra?: string | null }) {
+  return (
+    <div className="rounded-xl bg-zinc-50 px-3 py-2">
+      <dt className="text-xs text-zinc-500">{rotulo}</dt>
+      <dd className="truncate font-medium">
+        {valor ?? <span className="text-zinc-300">—</span>}
+        {extra && <span className="ml-1 text-xs font-normal text-zinc-500">({extra})</span>}
+      </dd>
+    </div>
+  );
+}
+
+function Esqueleto() {
+  return (
+    <div className="space-y-6">
+      <div className="h-72 animate-pulse rounded-3xl bg-zinc-200/60" />
+      <div className="h-64 animate-pulse rounded-3xl bg-zinc-200/60" />
+    </div>
+  );
+}

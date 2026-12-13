@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LogOut, Package, Flame } from "lucide-react";
 import { supabaseServidor } from "@/lib/supabase/server";
@@ -28,11 +29,36 @@ async function ResumoDoBanco() {
   const { data: sessao } = await supabase.auth.getClaims();
   if (!sessao?.claims) redirect("/login");
 
-  const [{ count: produtos }, { count: virais }] = await Promise.all([
+  const [{ count: produtos }, { count: virais }, { data: ultimos }] = await Promise.all([
     supabase.from("produtos").select("*", { count: "exact", head: true }),
     supabase.from("virais").select("*", { count: "exact", head: true }),
+    supabase.from("produtos").select("id, titulo, imagem_url, fonte").order("criado_em", { ascending: false }).limit(12),
   ]);
-  return <Resumo email={String(sessao.claims.email ?? "")} produtos={produtos ?? 0} virais={virais ?? 0} />;
+  return (
+    <>
+      <Resumo email={String(sessao.claims.email ?? "")} produtos={produtos ?? 0} virais={virais ?? 0} />
+      {ultimos && ultimos.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-sm font-semibold text-zinc-700">Últimos produtos</h2>
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {ultimos.map((p) => (
+              <li key={p.id}>
+                <Link href={`/produtos/${p.id}`} className="block overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200 hover:ring-emerald-600">
+                  {p.imagem_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- fotos de vários sites
+                    <img src={p.imagem_url} alt="" className="aspect-square w-full object-contain" referrerPolicy="no-referrer" />
+                  ) : (
+                    <div className="aspect-square w-full bg-zinc-100" />
+                  )}
+                  <p className="line-clamp-2 px-3 py-2 text-xs">{p.titulo}</p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
 }
 
 function Resumo(props: { carregando?: boolean; email?: string; produtos?: number; virais?: number }) {
