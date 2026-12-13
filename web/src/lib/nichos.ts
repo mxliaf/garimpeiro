@@ -3,7 +3,7 @@
 export const NICHOS: Record<string, string[]> = {
   Pet: ["pet", "cachorro", "gato", "coleira", "comedouro", "bebedouro", "arranhador", "dog", "cat"],
   "Bebê e infantil": ["bebe", "infantil", "crianca", "brinquedo", "mamadeira", "fralda", "baby", "kids", "toy"],
-  Cozinha: ["cozinha", "panela", "frigideira", "faca", "talher", "pote", "garrafa", "copo", "caneca", "liquidificador", "air fryer", "airfryer", "mixer", "fatiador", "ralador", "marmita", "kitchen", "cook"],
+  Cozinha: ["cozinha", "panela", "frigideira", "faca", "talher", "pote", "garrafa", "copo", "caneca", "liquidificador", "air fryer", "airfryer", "mixer", "fatiador", "ralador", "marmita", "seladora", "selador", "tabua", "escorredor", "kitchen", "cook"],
   "Casa e organização": ["casa", "organizador", "organizacao", "prateleira", "gancho", "cabide", "luminaria", "abajur", "led", "limpeza", "vassoura", "rodo", "tapete", "cortina", "almofada", "decoracao", "home", "cleaning", "organizer", "lamp"],
   "Beleza e cuidados": ["beleza", "maquiagem", "batom", "pincel", "skincare", "serum", "creme", "cabelo", "escova", "secador", "chapinha", "unha", "perfume", "beauty", "makeup", "hair"],
   "Fitness e saúde": ["fitness", "saude", "academia", "legging", "top", "elastico", "halter", "yoga", "massageador", "postura", "gym", "workout", "massage"],

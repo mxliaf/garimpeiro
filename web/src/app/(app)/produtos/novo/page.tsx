@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { Abas } from "./abas";
 import { FormularioNovo } from "./formulario";
+import { ImportarPlanilha } from "./importar-planilha";
 
 export default function NovoProduto() {
   return (
@@ -10,9 +12,9 @@ export default function NovoProduto() {
       </Link>
       <div>
         <h1 className="text-2xl font-semibold">Adicionar produto</h1>
-        <p className="text-sm text-zinc-500">Cole um print ou preencha à mão.</p>
+        <p className="text-sm text-zinc-500">Cole um print, preencha à mão ou traga vários de uma planilha.</p>
       </div>
-      <FormularioNovo />
+      <Abas umPorUm={<FormularioNovo />} planilha={<ImportarPlanilha />} />
     </main>
   );
 }

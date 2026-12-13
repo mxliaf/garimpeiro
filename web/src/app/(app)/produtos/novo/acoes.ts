@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { lerPrintProduto, type PrintLido } from "@/lib/gemini";
 import { classificarNicho } from "@/lib/nichos";
-import { Produto } from "@/lib/produto";
+import { idsDoLink, Produto } from "@/lib/produto";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServidor } from "@/lib/supabase/server";
 
@@ -95,4 +95,171 @@ export async function salvarProduto(_anterior: EstadoSalvar, form: FormData): Pr
     return { erro: "Não consegui salvar. Tente de novo." };
   }
   redirect(`/produtos/${data.id}`);
+}
+
+// ---------- importação por planilha ----------
+
+const LinhaPlanilha = z
+  .object({ linha: z.number().int() })
+  .catchall(z.union([z.string().max(10_000), z.number()]));
+
+export type ResultadoImportar = {
+  criados: number;
+  atualizados: number;
+  erros: { linha: number; motivo: string }[];
+};
+
+const LIMITES: Partial<Record<keyof z.infer<typeof Produto>, [number, string]>> = {
+  avaliacao: [5, "nota acima de 5"],
+  comissao_pct: [100, "comissão acima de 100%"],
+  preco: [10_000_000, "preço grande demais"],
+  preco_original: [10_000_000, "preço grande demais"],
+  comissao_valor: [10_000_000, "comissão grande demais"],
+  vendas: [2_000_000_000, "vendidos grande demais"],
+};
+
+/** "Garrafa-Termica-500ml-i.123.456" → "Garrafa Termica 500ml" (quando a planilha só tem o link). */
+function nomeDoLink(link?: string) {
+  if (!link || !/shopee\./i.test(link)) return undefined;
+  try {
+    const trecho = decodeURIComponent(new URL(link).pathname.split("/").pop() ?? "").replace(/-i\.\d+\.\d+$/, "");
+    const nome = trecho.replace(/[-_]+/g, " ").trim();
+    return nome.length >= 4 && !/^\d+$/.test(nome) ? nome : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function plataforma(v: unknown): "shopee" | "tiktok" | "manual" | undefined {
+  const t = String(v ?? "").toLowerCase();
+  if (t.includes("shopee")) return "shopee";
+  if (t.includes("tiktok") || t.includes("tik tok")) return "tiktok";
+  if (t) return "manual";
+  return undefined;
+}
+
+/** Recebe até 50 linhas por vez (a tela manda em lotes e mostra o progresso). */
+export async function importarProdutos(entrada: unknown, arquivo: string): Promise<ResultadoImportar> {
+  const supabase = await exigirLogin();
+  const resultado: ResultadoImportar = { criados: 0, atualizados: 0, erros: [] };
+  const lote = z.array(LinhaPlanilha).max(50).safeParse(entrada);
+  if (!lote.success) return { ...resultado, erros: [{ linha: 0, motivo: "Lote inválido." }] };
+
+  type Pronto = { linha: number; dados: Record<string, unknown>; fonte: string; origem_id?: string; link?: string; titulo: string };
+  const prontos: Pronto[] = [];
+
+  for (const { linha, ...bruto } of lote.data) {
+    const texto = (k: string) => (bruto[k] === undefined ? undefined : String(bruto[k]).trim() || undefined);
+    const link = texto("link_produto");
+    const ids = idsDoLink(link ?? texto("link_afiliado"));
+    const lido = Produto.safeParse({
+      fonte: plataforma(bruto.fonte) ?? ids.fonte ?? "manual",
+      origem_id: ids.origem_id,
+      loja_id: ids.loja_id,
+      titulo: texto("titulo") ?? nomeDoLink(link),
+      descricao: texto("descricao"),
+      preco: bruto.preco,
+      preco_original: bruto.preco_original,
+      comissao_pct: bruto.comissao_pct,
+      comissao_valor: bruto.comissao_valor,
+      vendas: bruto.vendas,
+      avaliacao: bruto.avaliacao,
+      loja: texto("loja"),
+      nicho: texto("nicho"),
+      imagem_url: texto("imagem_url"),
+      link_produto: link,
+      link_afiliado: texto("link_afiliado"),
+    });
+    if (!lido.success) {
+      const [campo, msgs] = Object.entries(z.flattenError(lido.error).fieldErrors)[0] ?? ["", []];
+      const nome =
+        campo === "titulo" ? "sem nome do produto" : campo.includes("link") || campo === "imagem_url" ? "link inválido" : `valor estranho em ${campo}`;
+      resultado.erros.push({ linha, motivo: msgs?.length ? nome : "linha inválida" });
+      continue;
+    }
+    const p = lido.data;
+    if (!p.titulo) {
+      resultado.erros.push({ linha, motivo: "sem nome do produto" });
+      continue;
+    }
+    const fora = (Object.entries(LIMITES) as [keyof typeof p, [number, string]][]).find(
+      ([k, [max]]) => typeof p[k] === "number" && (p[k] as number) > max,
+    );
+    if (fora) {
+      resultado.erros.push({ linha, motivo: fora[1][1] });
+      continue;
+    }
+    // só os campos que vieram preenchidos (para não apagar o que já existe ao atualizar)
+    const dados = Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined));
+    if (typeof dados.vendas === "number") dados.vendas = Math.round(dados.vendas);
+    dados.nicho = classificarNicho(p.nicho, p.titulo);
+    prontos.push({ linha, dados, fonte: p.fonte, origem_id: p.origem_id, link: p.link_produto, titulo: p.titulo });
+  }
+  if (!prontos.length) return resultado;
+
+  // o que já está no banco: mesmo item da loja, mesmo link ou mesmo nome
+  const unicos = <T,>(xs: (T | undefined)[]) => [...new Set(xs.filter((x): x is T => x !== undefined))];
+  const ids = unicos(prontos.map((p) => p.origem_id));
+  const links = unicos(prontos.map((p) => p.link));
+  const titulos = unicos(prontos.map((p) => p.titulo));
+  const campos = "id, fonte, origem_id, link_produto, titulo";
+  const buscas = await Promise.all([
+    ids.length ? supabase.from("produtos").select(campos).in("origem_id", ids) : null,
+    links.length ? supabase.from("produtos").select(campos).in("link_produto", links) : null,
+    supabase.from("produtos").select(campos).in("titulo", titulos),
+  ]);
+  const erroBusca = buscas.find((b) => b?.error)?.error;
+  if (erroBusca) {
+    console.error("planilha: erro ao procurar existentes", erroBusca.message);
+    return { ...resultado, erros: [...resultado.erros, ...prontos.map((p) => ({ linha: p.linha, motivo: "não consegui gravar, tente de novo" }))] };
+  }
+  type Existente = { id: string; fonte: string; origem_id: string | null; link_produto: string | null; titulo: string };
+  const existentes = buscas.flatMap((b) => (b?.data ?? []) as Existente[]);
+  const acharExistente = (p: Pronto) =>
+    existentes.find((e) => p.origem_id && e.fonte === p.fonte && e.origem_id === p.origem_id) ??
+    existentes.find((e) => p.link && e.link_produto === p.link) ??
+    existentes.find((e) => e.titulo === p.titulo);
+
+  // a mesma linha repetida na planilha: vale a última
+  const porChave = new Map<string, Pronto & { existente?: Existente }>();
+  for (const p of prontos) {
+    const existente = acharExistente(p);
+    const chave = existente ? `id:${existente.id}` : p.origem_id ? `o:${p.fonte}:${p.origem_id}` : p.link ? `l:${p.link}` : `t:${p.titulo}`;
+    const anterior = porChave.get(chave);
+    porChave.set(chave, { ...p, dados: { ...anterior?.dados, ...p.dados }, existente });
+  }
+
+  const marca = { origem: "planilha", arquivo: arquivo.slice(0, 200) };
+  const atualizar = [...porChave.values()].filter((p) => p.existente);
+  const criar = [...porChave.values()].filter((p) => !p.existente);
+
+  await Promise.all(
+    atualizar.map(async (p) => {
+      const { fonte: _fonte, ...semFonte } = p.dados;
+      void _fonte;
+      const { error } = await supabase
+        .from("produtos")
+        .update({ ...semFonte, atualizado_em: new Date().toISOString() })
+        .eq("id", p.existente!.id);
+      if (error) resultado.erros.push({ linha: p.linha, motivo: "não consegui atualizar" });
+      else resultado.atualizados++;
+    }),
+  );
+
+  if (criar.length) {
+    const linhas = criar.map((p) => ({ ...p.dados, dados_brutos: marca }));
+    const { error } = await supabase.from("produtos").insert(linhas);
+    if (!error) resultado.criados += criar.length;
+    else {
+      // algum produto deu problema: grava um por um para saber qual
+      console.error("planilha: lote recusado, tentando um por um", error.message);
+      for (const [i, p] of criar.entries()) {
+        const { error: e } = await supabase.from("produtos").insert(linhas[i]);
+        if (e) resultado.erros.push({ linha: p.linha, motivo: "não consegui gravar" });
+        else resultado.criados++;
+      }
+    }
+  }
+  resultado.erros.sort((a, b) => a.linha - b.linha);
+  return resultado;
 }
