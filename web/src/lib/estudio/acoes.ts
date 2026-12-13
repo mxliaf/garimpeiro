@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { garantirFicha, fotosDoProduto } from "@/lib/estudio/ficha";
 import { gerarPacote, type Modo } from "@/lib/estudio/gerar";
 import {
   DESTINOS,
@@ -18,6 +19,8 @@ import { supabaseServidor } from "@/lib/supabase/server";
 type Extras = {
   avisos?: string[];
   usou_foto?: boolean;
+  fotos_usadas?: number;
+  usou_ficha?: boolean;
   estilo?: EstiloVisual;
   destino?: Destino;
   versao?: number;
@@ -50,10 +53,12 @@ async function carregarProduto(supabase: Supabase, { produtoId, viralSlug }: Alv
   if (produtoId) {
     const { data } = await supabase
       .from("produtos")
-      .select("titulo, descricao, loja, nicho, vendas, avaliacao, fonte, imagem_url")
+      .select("titulo, descricao, loja, nicho, vendas, avaliacao, fonte, imagem_url, dados_brutos")
       .eq("id", produtoId)
       .maybeSingle();
-    return data as (DadosProduto & { imagem_url?: string | null }) | null;
+    if (!data) return null;
+    const { imagem_url, dados_brutos, ...produto } = data;
+    return { ...(produto as DadosProduto), imagem_url, fotos: fotosDoProduto(imagem_url, dados_brutos) };
   }
   // viral da gringa: a capa do vídeo mais visto mostra o produto em uso
   const { data } = await supabase
@@ -69,7 +74,8 @@ async function carregarProduto(supabase: Supabase, { produtoId, viralSlug }: Alv
       .join(" "),
     nicho: data.nicho,
     imagem_url: data.capa,
-  } as DadosProduto & { imagem_url?: string | null };
+    fotos: data.capa ? [data.capa] : [],
+  } as DadosProduto & { imagem_url?: string | null; fotos: string[] };
 }
 
 function mensagemDeErro(erro: unknown): string {
@@ -108,11 +114,14 @@ export async function gerarConteudo(entrada: z.input<typeof Pedido>): Promise<Re
   const produto = await carregarProduto(supabase, { produtoId, viralSlug });
   if (!produto) return { ok: false, erro: "Produto não encontrado." };
 
+  // o que a IA vê nas fotos do anúncio (lê uma vez e guarda; relê quando as fotos mudam)
+  const ficha = produtoId ? await garantirFicha(supabase, produtoId).catch(() => null) : null;
   let pacote;
   try {
     pacote = await gerarPacote({
       produto,
-      imagemUrl: produto.imagem_url,
+      fotos: produto.fotos,
+      ficha,
       tipo: tipo as TipoVideo,
       estilo: estilo as EstiloVisual,
       destino: destino as Destino,
@@ -122,7 +131,12 @@ export async function gerarConteudo(entrada: z.input<typeof Pedido>): Promise<Re
   } catch (erro) {
     return { ok: false, erro: mensagemDeErro(erro) };
   }
-  return salvar(supabase, { produtoId, viralSlug }, tipo, pacote, { estilo: estilo as EstiloVisual, destino: destino as Destino, versao: 1 });
+  return salvar(supabase, { produtoId, viralSlug }, tipo, pacote, {
+    estilo: estilo as EstiloVisual,
+    destino: destino as Destino,
+    versao: 1,
+    usou_ficha: Boolean(ficha),
+  });
 }
 
 const Ajuste = z.object({
@@ -164,9 +178,10 @@ export async function refinarConteudo(entrada: z.input<typeof Ajuste>): Promise<
   if (pedido.length < 3) return { ok: false, erro: "Escreva o que você quer mudar." };
   const tipo = (LISTA_TIPOS.includes(base.tipo_video as TipoVideo) ? base.tipo_video : "review") as TipoVideo;
 
+  const ficha = alvo.produtoId ? await garantirFicha(supabase, alvo.produtoId).catch(() => null) : null;
   let pacote;
   try {
-    pacote = await gerarPacote({ produto, imagemUrl: produto.imagem_url, tipo, estilo, destino, modo, anterior: { resultado: anterior, pedido } });
+    pacote = await gerarPacote({ produto, fotos: produto.fotos, ficha, tipo, estilo, destino, modo, anterior: { resultado: anterior, pedido } });
   } catch (erro) {
     return { ok: false, erro: mensagemDeErro(erro) };
   }
@@ -176,6 +191,7 @@ export async function refinarConteudo(entrada: z.input<typeof Ajuste>): Promise<
     versao: (anterior.versao ?? 1) + 1,
     refinado_de: base.id,
     pedido_ajuste: pedido,
+    usou_ficha: Boolean(ficha),
   });
 }
 
@@ -193,7 +209,7 @@ async function salvar(
       viral_slug: viralSlug ?? null,
       tipo_video: tipo,
       modelo: pacote.modelo,
-      resultado: { ...pacote.resultado, ...extras, avisos: pacote.avisos, usou_foto: pacote.usouFoto },
+      resultado: { ...pacote.resultado, ...extras, avisos: pacote.avisos, usou_foto: pacote.usouFoto, fotos_usadas: pacote.fotosUsadas },
     })
     .select("id, tipo_video, modelo, criado_em, resultado")
     .single();

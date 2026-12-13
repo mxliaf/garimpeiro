@@ -1,6 +1,7 @@
 import "server-only";
 import { ThinkingLevel, type Part } from "@google/genai";
 import { gemini, MODELO_GEMINI, MODELO_RAPIDO } from "@/lib/gemini";
+import { baixarFotos } from "./ficha";
 import {
   ESQUEMA_RESULTADO,
   FECHO_PROMPT,
@@ -24,24 +25,8 @@ export type PacoteGerado = {
   modelo: string;
   avisos: string[];
   usouFoto: boolean;
+  fotosUsadas: number;
 };
-
-const LIMITE_FOTO = 5 * 1024 * 1024;
-
-/** Baixa a foto do produto para o Gemini olhar (fidelidade). Falhou? Segue só com o texto. */
-async function fotoDoProduto(url?: string | null): Promise<Part | null> {
-  if (!url || !url.startsWith("https://")) return null;
-  try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(8000), redirect: "follow" });
-    const tipo = r.headers.get("content-type")?.split(";")[0].trim() ?? "";
-    if (!r.ok || !/^image\/(jpeg|png|webp)$/.test(tipo)) return null;
-    const bytes = Buffer.from(await r.arrayBuffer());
-    if (bytes.length === 0 || bytes.length > LIMITE_FOTO) return null;
-    return { inlineData: { mimeType: tipo, data: bytes.toString("base64") } };
-  } catch {
-    return null;
-  }
-}
 
 function modeloOcupado(erro: unknown): boolean {
   const texto = erro instanceof Error ? erro.message : String(erro);
@@ -97,11 +82,11 @@ async function chamarUmaVez(modelo: string, partes: Part[], prazoMs: number) {
 }
 
 /** Encurta ou limpa só o texto do prompt (mais certeiro que pedir o pacote inteiro de novo). */
-async function ajustarPrompts(r: ResultadoEstudio, destino: Destino): Promise<ResultadoEstudio> {
+async function ajustarPrompts(r: ResultadoEstudio, destino: Destino, frase?: string): Promise<ResultadoEstudio> {
   const limite = DESTINOS[destino].limite;
   const prompts = await Promise.all(
     r.prompts_video.map(async (p) => {
-      const problemas = conferirResultado({ ...r, prompts_video: [p], fala: "" }, destino).filter((x) => x.startsWith("O prompt"));
+      const problemas = conferirResultado({ ...r, prompts_video: [p], fala: "" }, destino, frase).filter((x) => x.startsWith("O prompt"));
       if (!problemas.length) return p;
       for (let tentativa = 0; tentativa < 2; tentativa++) {
         try {
@@ -118,6 +103,9 @@ async function ajustarPrompts(r: ResultadoEstudio, destino: Destino): Promise<Re
                         ? "- Tamanho entre 1.600 e 2.700 caracteres contando espaços. Se estiver curto, detalhe com base no storyboard abaixo: produto (cor, material, acabamento), cenário, luz, câmera (lente, altura, um único movimento contínuo), cada quadro com seu tempo e ação, e o som ambiente. Se estiver longo, corte adjetivos."
                         : `- Máximo ${limite - Math.round(limite * 0.05)} caracteres contando espaços: corte adjetivos e junte os trechos de tempo; mantenha a ordem das ações.`,
                       "- Mantenha IGUAIS: a primeira frase de trava, a narração entre aspas (em português) e a frase final.",
+                      destino === "google_flow" && frase
+                        ? `- Logo depois da primeira frase, o prompt precisa trazer EXATAMENTE esta frase do produto, inteira, começando com "Product: ": ${frase}`
+                        : "",
                       `- Nunca use: ${PALAVRAS_PROIBIDAS.filter((w) => /^[a-z -]+$/.test(w)).join(", ")}. Troque por mãos, produto ou cenário.`,
                       `- Termine EXATAMENTE com: ${FECHO_PROMPT}`,
                       "Problemas:",
@@ -134,7 +122,9 @@ async function ajustarPrompts(r: ResultadoEstudio, destino: Destino): Promise<Re
           });
           const novo = (resposta.text ?? "").trim().replace(/^```\w*\s*|\s*```$/g, "");
           const candidato = { ...p, prompt: novo.endsWith(FECHO_PROMPT) ? novo : `${novo.replace(/\s+$/, "")} ${FECHO_PROMPT}` };
-          const restantes = conferirResultado({ ...r, prompts_video: [candidato], fala: "" }, destino).filter((x) => x.startsWith("O prompt"));
+          const restantes = conferirResultado({ ...r, prompts_video: [candidato], fala: "" }, destino, frase).filter((x) =>
+            x.startsWith("O prompt"),
+          );
           if (restantes.length === 0) return candidato;
         } catch {
           /* tenta de novo ou fica o original com aviso */
@@ -155,7 +145,10 @@ async function ajustarPrompts(r: ResultadoEstudio, destino: Destino): Promise<Re
  */
 export async function gerarPacote(opcoes: {
   produto: DadosProduto;
-  imagemUrl?: string | null;
+  /** fotos do anúncio, a capa primeiro */
+  fotos?: string[];
+  /** o que a IA viu nas fotos (corrigível pela usuária) */
+  ficha?: { texto: string; frase_en: string } | null;
   tipo: TipoVideo;
   estilo: EstiloVisual;
   destino: Destino;
@@ -164,9 +157,16 @@ export async function gerarPacote(opcoes: {
   anterior?: PacoteAnterior;
 }): Promise<PacoteGerado> {
   let modelo = opcoes.modo === "rapido" ? MODELO_RAPIDO : MODELO_GEMINI;
-  const foto = await fotoDoProduto(opcoes.imagemUrl);
-  const partes: Part[] = [{ text: montarPedido(opcoes.produto, opcoes.tipo, opcoes.estilo, opcoes.destino, opcoes.observacao, opcoes.anterior) }];
-  if (foto) partes.unshift(foto);
+  const imagens = await baixarFotos(opcoes.fotos ?? []);
+  const partes: Part[] = [
+    ...imagens,
+    {
+      text: montarPedido(opcoes.produto, opcoes.tipo, opcoes.estilo, opcoes.destino, opcoes.observacao, opcoes.anterior, {
+        ficha: opcoes.ficha ?? undefined,
+        fotos: imagens.length,
+      }),
+    },
+  ];
 
   const avisosExtras: string[] = [];
   let resultado: ResultadoEstudio;
@@ -179,8 +179,9 @@ export async function gerarPacote(opcoes: {
     avisosExtras.push("O modo Caprichado estava lotado no Gemini agora, então este pacote saiu no modo Rápido.");
     resultado = await chamar(modelo, partes, 60_000);
   }
-  resultado = await ajustarPrompts(resultado, opcoes.destino);
-  let problemas = conferirResultado(resultado, opcoes.destino);
+  const frase = opcoes.ficha?.frase_en;
+  resultado = await ajustarPrompts(resultado, opcoes.destino, frase);
+  let problemas = conferirResultado(resultado, opcoes.destino, frase);
 
   if (problemas.length) {
     try {
@@ -199,7 +200,7 @@ export async function gerarPacote(opcoes: {
         ],
         60_000,
       );
-      const restantes = conferirResultado(corrigido, opcoes.destino);
+      const restantes = conferirResultado(corrigido, opcoes.destino, frase);
       if (restantes.length < problemas.length) {
         resultado = corrigido;
         problemas = restantes;
@@ -209,5 +210,5 @@ export async function gerarPacote(opcoes: {
     }
   }
 
-  return { resultado, modelo, avisos: [...avisosExtras, ...problemas], usouFoto: Boolean(foto) };
+  return { resultado, modelo, avisos: [...avisosExtras, ...problemas], usouFoto: imagens.length > 0, fotosUsadas: imagens.length };
 }

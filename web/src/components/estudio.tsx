@@ -347,9 +347,16 @@ function Pacote({
           icone={Sparkles}
           titulo={`${varios ? "Prompts de vídeo, 2 clipes" : "Prompt de vídeo"} para o ${DESTINOS[destino].nome} (inglês, 9:16)`}
         >
-          {r.usou_foto === false && (
-            <p className="text-xs text-zinc-500">A foto do produto não pôde ser lida; os prompts saíram só pelo texto do anúncio.</p>
-          )}
+          {r.usou_foto === false ? (
+            <p className="text-xs text-amber-700">
+              Sem foto do produto: os prompts saíram só pelo texto. Envie as fotos do anúncio em “Fotos do anúncio” para o vídeo sair igual.
+            </p>
+          ) : r.fotos_usadas ? (
+            <p className="text-xs text-zinc-500">
+              Feito olhando {r.fotos_usadas} {r.fotos_usadas === 1 ? "foto" : "fotos"} do anúncio
+              {r.usou_ficha ? " e a ficha visual" : ""}. Anexe as mesmas fotos no gerador de vídeo.
+            </p>
+          ) : null}
           <div className={`grid gap-3 ${varios ? "lg:grid-cols-2" : ""}`}>
             {r.prompts_video.map((p) => (
               <article key={p.clipe} className="flex flex-col rounded-2xl bg-zinc-50 p-4 ring-1 ring-zinc-200">

@@ -213,6 +213,7 @@ export function montarPedido(
   destino: Destino,
   observacao?: string,
   anterior?: PacoteAnterior,
+  visual?: { ficha?: { texto: string; frase_en: string }; fotos?: number },
 ): string {
   const t = TIPOS_VIDEO[tipo];
   const e = ESTILOS[estilo];
@@ -222,13 +223,27 @@ export function montarPedido(
     `ESTILO VISUAL: ${e.nome} — ${e.guia}`,
     `DESTINO DOS PROMPTS: ${DESTINOS[destino].guia}`,
     "",
-    "PRODUTO (dados do anúncio; a foto anexada, se houver, é a referência visual):",
+    visual?.fotos
+      ? `PRODUTO (as ${visual.fotos} fotos anexadas são do anúncio real; a PRIMEIRA é a versão principal e é a referência visual):`
+      : "PRODUTO (dados do anúncio; sem foto, descreva o produto com cuidado e só pelo que está escrito):",
     `- Nome: ${p.titulo}`,
     p.loja ? `- Loja: ${p.loja}` : null,
     p.nicho ? `- Categoria: ${p.nicho}` : null,
     p.vendas ? `- Vendidos (prova social real): ${p.vendas}` : null,
     p.avaliacao ? `- Nota (prova social real): ${p.avaliacao}` : null,
     p.descricao ? `- Descrição do anúncio: ${p.descricao.slice(0, 3000)}` : null,
+    ...(visual?.ficha
+      ? [
+          "",
+          "FICHA VISUAL (lida das fotos reais e conferida pela usuária; é a verdade sobre a aparência do produto):",
+          visual.ficha.texto.slice(0, 4000),
+          `FRASE DO PRODUTO EM INGLÊS: ${visual.ficha.frase_en.slice(0, 600)}`,
+          destino === "google_flow"
+            ? "Na trava (item 1), chame o produto só pelo nome curto em inglês. Logo depois da trava, escreva a frase acima LITERALMENTE, inteira, como frase própria começando com \"Product: \" (item 2). Use a frase inteira também no prompt da imagem do storyboard."
+            : "Na trava (item 1), chame o produto só pelo nome curto em inglês. No item (2) dos prompts de vídeo, use essa frase resumida para caber nos 900 caracteres, mas sem perder a cor (com o que ela não é), as contagens em MAIÚSCULAS e os 2 detalhes mais marcantes. No prompt da imagem do storyboard, use a frase inteira.",
+          "FIDELIDADE: no storyboard e nos prompts, o produto tem EXATAMENTE as cores, o formato, as peças, as contagens e os detalhes da ficha e da primeira foto. Não acrescente estampas, logos, acessórios, peças ou cores que não aparecem; não troque a cor por uma variação. Nas ações, mostre os detalhes da ficha (ex.: a fivela, a textura do tecido) em vez de qualidades genéricas.",
+        ]
+      : []),
     observacao ? `\nPEDIDO EXTRA DA USUÁRIA: ${observacao.slice(0, 500)}` : null,
   ];
   if (anterior) {
@@ -370,7 +385,14 @@ function falaDoPrompt(prompt: string): string | null {
 }
 
 /** Confere as regras que dá para medir. Devolve a lista de problemas (vazia = tudo certo). */
-export function conferirResultado(r: ResultadoEstudio, destino: Destino = "youtube_create"): string[] {
+/** A frase do produto está no prompt? (compara sem maiúsculas, espaços e pontuação) */
+export function temFraseDoProduto(prompt: string, frase: string): boolean {
+  const limpar = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const alvo = limpar(frase).split(" ").slice(0, 12).join(" ");
+  return !alvo || limpar(prompt).includes(alvo);
+}
+
+export function conferirResultado(r: ResultadoEstudio, destino: Destino = "youtube_create", fraseProduto?: string): string[] {
   const limite = DESTINOS[destino].limite;
   const problemas: string[] = [];
   const proibidas = (texto: string) => {
@@ -381,6 +403,9 @@ export function conferirResultado(r: ResultadoEstudio, destino: Destino = "youtu
   r.prompts_video.forEach((p, i) => {
     const n = varios ? ` do clipe ${i + 1}` : "";
     if (p.prompt.length > limite) problemas.push(`O prompt${n} tem ${p.prompt.length} caracteres (máximo ${limite}).`);
+    if (destino === "google_flow" && fraseProduto && !temFraseDoProduto(p.prompt, fraseProduto)) {
+      problemas.push(`O prompt${n} não trouxe a frase do produto da ficha visual.`);
+    }
     if (destino === "google_flow" && p.prompt.length < MINIMO_FLOW) {
       problemas.push(`O prompt${n} está curto para o Google Flow (${p.prompt.length} caracteres; o certo é de 1.500 a 2.800).`);
     }

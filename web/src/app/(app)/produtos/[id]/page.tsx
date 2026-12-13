@@ -7,6 +7,8 @@ import { ApagarProduto } from "@/components/apagar-produto";
 import { SELOS } from "@/components/cartao-produto";
 import { Estudio } from "@/components/estudio";
 import { Favorito } from "@/components/favorito";
+import { FotosProduto } from "@/components/fotos-produto";
+import { fichaDe, fotosDoProduto } from "@/lib/estudio/ficha";
 import type { Conteudo } from "@/lib/estudio/acoes";
 import { compacto as inteiro, real } from "@/lib/formato";
 
@@ -61,11 +63,7 @@ async function Produto({ id }: { id: string }) {
           ) : (
             <div className="grid size-full place-items-center content-center gap-2 p-4 text-center text-zinc-300">
               <ImageOff className="mx-auto size-10" />
-              {p.link_produto && (
-                <p className="text-xs text-zinc-400">
-                  Sem foto. Abra na loja e clique em <b className="font-semibold">Capturar</b> na extensão para trazer a foto.
-                </p>
-              )}
+              <p className="text-xs text-zinc-400">Sem foto. Envie as fotos do anúncio logo abaixo.</p>
             </div>
           )}
           <span className={`absolute left-2 top-2 rounded-full px-2.5 py-1 text-xs font-semibold ${selo.cor}`}>{selo.texto}</span>
@@ -133,6 +131,13 @@ async function Produto({ id }: { id: string }) {
           </div>
         </div>
       </section>
+
+      <FotosProduto
+        key={p.id}
+        produtoId={p.id}
+        descricao={p.descricao}
+        inicial={{ fotos: fotosDoProduto(p.imagem_url, p.dados_brutos), capa: p.imagem_url, ficha: fichaDe(p.dados_brutos) }}
+      />
 
       <Estudio alvo={{ produtoId: p.id }} historico={(historico ?? []) as Conteudo[]} ideia={ideiaVideo} />
     </>
