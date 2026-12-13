@@ -3,18 +3,18 @@
 import { useEffect, useState, useTransition } from "react";
 import { AlertTriangle, Clapperboard, Hash, LoaderCircle, MessageSquareText, ScrollText, Sparkles, Zap } from "lucide-react";
 import { Copiar } from "@/components/copiar";
+import { dataHora } from "@/lib/formato";
 import { LIMITE_PROMPT, TIPOS_VIDEO, type TipoVideo } from "@/lib/estudio/instrucoes";
-import { gerarConteudo, type Conteudo } from "./actions";
+import { gerarConteudo, type Conteudo } from "@/lib/estudio/acoes";
 
 const MODOS = {
   caprichado: { nome: "Caprichado", detalhe: "melhor texto · cerca de 1 min", icone: Sparkles },
   rapido: { nome: "Rápido", detalhe: "uns 5 segundos", icone: Zap },
 } as const;
 
-const dataHora = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 const nomeTipo = (t: string) => TIPOS_VIDEO[t as TipoVideo]?.nome ?? t;
 
-export function Estudio({ produtoId, historico }: { produtoId: string; historico: Conteudo[] }) {
+export function Estudio({ alvo, historico }: { alvo: { produtoId: string } | { viralSlug: string }; historico: Conteudo[] }) {
   const [tipo, setTipo] = useState<TipoVideo>("review");
   const [modo, setModo] = useState<keyof typeof MODOS>("caprichado");
   const [observacao, setObservacao] = useState("");
@@ -33,14 +33,14 @@ export function Estudio({ produtoId, historico }: { produtoId: string; historico
     setErro("");
     setSegundos(0);
     iniciar(async () => {
-      const r = await gerarConteudo({ produtoId, tipo, modo, observacao: observacao || undefined });
+      const r = await gerarConteudo({ ...alvo, tipo, modo, observacao: observacao || undefined });
       if (r.ok) setPacotes((atual) => [r.conteudo, ...atual]);
       else setErro(r.erro);
     });
   }
 
   return (
-    <section className="space-y-6">
+    <section id="estudio" className="scroll-mt-20 space-y-6">
       <div className="space-y-5 rounded-3xl bg-white p-5 ring-1 ring-zinc-200 sm:p-6">
         <div className="flex items-center gap-2">
           <Sparkles className="size-5 text-emerald-600" />
@@ -96,7 +96,7 @@ export function Estudio({ produtoId, historico }: { produtoId: string; historico
                 >
                   <Icone className="size-4" />
                   {MODOS[m].nome}
-                  <span className="hidden text-xs text-zinc-400 md:inline">· {MODOS[m].detalhe.split("·").pop()}</span>
+                  <span className="hidden text-xs text-zinc-400 xl:inline">· {MODOS[m].detalhe.split("·").pop()}</span>
                 </button>
               );
             })}

@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { gerarPacote } from "@/lib/estudio/gerar";
-import { LISTA_TIPOS, type ResultadoEstudio } from "@/lib/estudio/instrucoes";
+import { LISTA_TIPOS, type DadosProduto, type ResultadoEstudio } from "@/lib/estudio/instrucoes";
 import { supabaseServidor } from "@/lib/supabase/server";
 
 export type Conteudo = {
@@ -16,7 +16,8 @@ export type Conteudo = {
 export type RespostaGerar = { ok: true; conteudo: Conteudo } | { ok: false; erro: string };
 
 const Pedido = z.object({
-  produtoId: z.uuid(),
+  produtoId: z.uuid().optional(),
+  viralSlug: z.string().regex(/^[a-z0-9-]{1,120}$/).optional(),
   tipo: z.enum(LISTA_TIPOS as [string, ...string[]]),
   modo: z.enum(["caprichado", "rapido"]),
   observacao: z.string().trim().max(500).optional(),
@@ -25,17 +26,39 @@ const Pedido = z.object({
 export async function gerarConteudo(entrada: z.input<typeof Pedido>): Promise<RespostaGerar> {
   const lido = Pedido.safeParse(entrada);
   if (!lido.success) return { ok: false, erro: "Pedido inválido." };
-  const { produtoId, tipo, modo, observacao } = lido.data;
+  const { produtoId, viralSlug, tipo, modo, observacao } = lido.data;
+  if (!produtoId === !viralSlug) return { ok: false, erro: "Pedido inválido." };
 
   const supabase = await supabaseServidor();
   const { data: sessao } = await supabase.auth.getClaims();
   if (!sessao?.claims) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
 
-  const { data: produto } = await supabase
-    .from("produtos")
-    .select("titulo, descricao, loja, nicho, vendas, avaliacao, fonte, imagem_url")
-    .eq("id", produtoId)
-    .maybeSingle();
+  let produto: (DadosProduto & { imagem_url?: string | null }) | null = null;
+  if (produtoId) {
+    const { data } = await supabase
+      .from("produtos")
+      .select("titulo, descricao, loja, nicho, vendas, avaliacao, fonte, imagem_url")
+      .eq("id", produtoId)
+      .maybeSingle();
+    produto = data;
+  } else {
+    // viral da gringa: a capa do vídeo mais visto mostra o produto em uso
+    const { data } = await supabase
+      .from("virais_ranking")
+      .select("nome, nome_en, descricao, nicho, capa")
+      .eq("slug", viralSlug!)
+      .maybeSingle();
+    if (data) {
+      produto = {
+        titulo: data.nome_en ? `${data.nome} (${data.nome_en})` : data.nome,
+        descricao: [data.descricao, "Produto viral em vídeos dos EUA/gringa; a imagem é a capa de um desses vídeos (o produto aparece em uso)."]
+          .filter(Boolean)
+          .join(" "),
+        nicho: data.nicho,
+        imagem_url: data.capa,
+      };
+    }
+  }
   if (!produto) return { ok: false, erro: "Produto não encontrado." };
 
   let pacote;
@@ -59,7 +82,8 @@ export async function gerarConteudo(entrada: z.input<typeof Pedido>): Promise<Re
   const { data: salvo, error } = await supabase
     .from("conteudos")
     .insert({
-      produto_id: produtoId,
+      produto_id: produtoId ?? null,
+      viral_slug: viralSlug ?? null,
       tipo_video: tipo,
       modelo: pacote.modelo,
       resultado: { ...pacote.resultado, avisos: pacote.avisos, usou_foto: pacote.usouFoto },

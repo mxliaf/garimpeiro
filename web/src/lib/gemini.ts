@@ -1,6 +1,7 @@
 import "server-only";
 import { GoogleGenAI } from "@google/genai";
 import { env } from "@/lib/env";
+import { LISTA_NICHOS } from "@/lib/nichos";
 
 /** Modelos grátis do Gemini. Dá para trocar sem mexer no código (variáveis na Vercel / .env.local). */
 export const MODELO_GEMINI = process.env.GEMINI_MODEL || "gemini-flash-latest"; // textos criativos (Etapa 3)
@@ -38,8 +39,8 @@ const ESQUEMA = {
     vendas: { type: "number", description: "Quantidade vendida; '3,3 mil' = 3300" },
     avaliacao: { type: "number", description: "Nota de 0 a 5" },
     loja: { type: "string", description: "Nome da loja ou vendedor" },
-    nicho: { type: "string", description: "Categoria curta em português, ex.: casa, beleza, cozinha, pet" },
-    descricao: { type: "string", description: "Resumo do produto em até 3 frases, em português" },
+    nicho: { type: "string", enum: LISTA_NICHOS, description: "Categoria do produto" },
+    descricao: { type: "string", description: "O que o produto é e para que serve, em até 3 frases, em português, só com o que está escrito. Sem falar de preço, desconto, vendas ou nota." },
   },
 };
 
@@ -69,6 +70,61 @@ export async function estruturarProduto(texto: string, fonte: string, endereco?:
     return typeof dados === "object" && dados ? dados : null;
   } catch (erro) {
     console.error("gemini: não consegui estruturar o produto", erro instanceof Error ? erro.message : erro);
+    return null;
+  }
+}
+
+export type PrintLido = ProdutoExtraido & {
+  fonte?: "shopee" | "tiktok" | "manual";
+  /** Onde está a foto do produto no print: [y0, x0, y1, x1] de 0 a 1000. */
+  foto?: number[];
+};
+
+const ESQUEMA_PRINT = {
+  type: "object",
+  properties: {
+    ...ESQUEMA.properties,
+    fonte: { type: "string", enum: ["shopee", "tiktok", "manual"], description: "De qual app é o print" },
+    foto: {
+      type: "array",
+      items: { type: "integer" },
+      description: "Caixa da FOTO PRINCIPAL do produto no print, [ymin, xmin, ymax, xmax] normalizada de 0 a 1000. Só a foto, sem textos nem botões. Omita se não houver foto.",
+    },
+  },
+};
+
+/** Lê um print (Shopee, TikTok Shop, painel de afiliados) e devolve os dados e onde está a foto do produto. */
+export async function lerPrintProduto(imagemBase64: string, mime: string): Promise<PrintLido | null> {
+  try {
+    const resposta = await gemini().models.generateContent({
+      model: MODELO_RAPIDO,
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { inlineData: { mimeType: mime, data: imagemBase64 } },
+            {
+              text: [
+                "Este é um print de uma página de produto (Shopee, TikTok Shop ou painel de afiliados).",
+                "Extraia os dados do produto PRINCIPAL. Use só o que está escrito; deixe de fora o que não aparecer.",
+                "Números sem símbolo de moeda; '3,3 mil vendidos' = 3300; comissão em % e em reais se aparecerem.",
+                "Marque também a caixa da foto principal do produto.",
+              ].join("\n"),
+            },
+          ],
+        },
+      ],
+      config: {
+        responseMimeType: "application/json",
+        responseJsonSchema: ESQUEMA_PRINT,
+        temperature: 0,
+        abortSignal: AbortSignal.timeout(40_000),
+      },
+    });
+    const dados = JSON.parse(resposta.text ?? "{}") as PrintLido;
+    return typeof dados === "object" && dados ? dados : null;
+  } catch (erro) {
+    console.error("gemini: não consegui ler o print", erro instanceof Error ? erro.message : erro);
     return null;
   }
 }

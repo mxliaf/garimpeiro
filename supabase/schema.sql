@@ -164,3 +164,11 @@ begin
         execute format('create policy "logada edita" on public.%I for all to authenticated using (true) with check (true)', t);
     end loop;
 end $$;
+
+-- ============================================================
+-- Fotos dos produtos adicionados por print (tela "Adicionar").
+-- Público para leitura (as fotos aparecem na grade); só o servidor grava, com a chave secreta.
+-- ============================================================
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('fotos', 'fotos', true, 2000000, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do nothing;

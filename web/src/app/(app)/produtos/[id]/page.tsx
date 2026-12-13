@@ -3,20 +3,22 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, ExternalLink, ImageOff, Star } from "lucide-react";
 import { supabaseServidor } from "@/lib/supabase/server";
-import type { Conteudo } from "./actions";
-import { Estudio } from "./estudio";
+import { ApagarProduto } from "@/components/apagar-produto";
+import { SELOS } from "@/components/cartao-produto";
+import { Estudio } from "@/components/estudio";
+import { Favorito } from "@/components/favorito";
+import type { Conteudo } from "@/lib/estudio/acoes";
+import { compacto as inteiro, real } from "@/lib/formato";
 
 // O modo Caprichado do Gemini leva ~1 minuto; isto vale para as Server Actions da página.
 export const maxDuration = 300;
 
-const real = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const inteiro = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
 
 export default function PaginaProduto({ params }: PageProps<"/produtos/[id]">) {
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+    <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-5 sm:px-6 md:py-8">
       <Link href="/" className="inline-flex items-center gap-1.5 text-sm text-zinc-600 hover:text-zinc-900">
-        <ArrowLeft className="size-4" /> Início
+        <ArrowLeft className="size-4" /> Produtos
       </Link>
       <Suspense fallback={<Esqueleto />}>{params.then(({ id }) => <Produto id={id} />)}</Suspense>
     </main>
@@ -41,16 +43,11 @@ async function Produto({ id }: { id: string }) {
   if (!p) notFound();
 
   const link = p.link_afiliado || p.link_produto;
-  const selo =
-    p.fonte === "tiktok"
-      ? { texto: "TikTok Shop", cor: "bg-zinc-900 text-white" }
-      : p.fonte === "manual"
-        ? { texto: "Manual", cor: "bg-zinc-200 text-zinc-700" }
-        : { texto: "Shopee", cor: "bg-orange-500 text-white" };
+  const selo = SELOS[p.fonte] ?? SELOS.manual;
 
   return (
     <>
-      <section className="grid gap-5 rounded-3xl bg-white p-4 ring-1 ring-zinc-200 sm:grid-cols-[260px_1fr] sm:p-5">
+      <section className="grid gap-5 rounded-3xl bg-white p-4 ring-1 ring-zinc-200 sm:grid-cols-[200px_1fr] sm:p-5 lg:grid-cols-[280px_1fr]">
         <div className="relative aspect-square overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-100">
           {p.imagem_url ? (
             // eslint-disable-next-line @next/next/no-img-element -- fotos vêm de vários sites (Shopee, TikTok)
@@ -61,17 +58,18 @@ async function Produto({ id }: { id: string }) {
             </div>
           )}
           <span className={`absolute left-2 top-2 rounded-full px-2.5 py-1 text-xs font-semibold ${selo.cor}`}>{selo.texto}</span>
+          <Favorito id={p.id} inicial={p.favorito} className="absolute right-2 top-2" />
         </div>
 
         <div className="flex flex-col gap-3">
-          <h1 className="text-xl font-semibold leading-snug sm:text-2xl">{p.titulo}</h1>
+          <h1 className="text-lg font-semibold leading-snug lg:text-2xl">{p.titulo}</h1>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             {p.preco != null && <span className="text-2xl font-bold text-emerald-700">{real.format(p.preco)}</span>}
             {p.preco_original != null && p.preco_original > (p.preco ?? 0) && (
               <span className="text-sm text-zinc-400 line-through">{real.format(p.preco_original)}</span>
             )}
           </div>
-          <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-2 text-sm xl:grid-cols-4">
             <Dado rotulo="Comissão" valor={p.comissao_pct != null ? `${p.comissao_pct}%` : null} extra={p.comissao_valor != null ? real.format(p.comissao_valor) : null} />
             <Dado rotulo="Vendidos" valor={p.vendas != null ? inteiro.format(p.vendas) : null} />
             <Dado
@@ -88,20 +86,26 @@ async function Produto({ id }: { id: string }) {
             <Dado rotulo="Loja" valor={p.loja} />
           </dl>
           {p.descricao && <p className="line-clamp-4 text-sm text-zinc-600">{p.descricao}</p>}
+          <div className="mt-auto flex flex-wrap items-center gap-2">
           {link && (
             <a
               href={link}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-auto inline-flex w-fit items-center gap-1.5 rounded-xl bg-zinc-100 px-3.5 py-2 text-sm font-medium hover:bg-zinc-200"
+              className="inline-flex w-fit items-center gap-1.5 rounded-xl bg-zinc-100 px-3.5 py-2 text-sm font-medium hover:bg-zinc-200"
             >
               Ver na loja <ExternalLink className="size-4" />
             </a>
           )}
+          {p.nicho && <span className="rounded-full bg-zinc-100 px-3 py-1.5 text-xs text-zinc-600">{p.nicho}</span>}
+          <span className="ml-auto">
+            <ApagarProduto id={p.id} />
+          </span>
+          </div>
         </div>
       </section>
 
-      <Estudio produtoId={p.id} historico={(historico ?? []) as Conteudo[]} />
+      <Estudio alvo={{ produtoId: p.id }} historico={(historico ?? []) as Conteudo[]} />
     </>
   );
 }

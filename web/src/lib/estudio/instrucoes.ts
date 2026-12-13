@@ -53,7 +53,7 @@ export const PALAVRAS_PROIBIDAS = [
 ];
 
 export const LIMITE_PROMPT = 900;
-export const LIMITE_FALA = 18;
+export const LIMITE_FALA = 24;
 export const FECHO_PROMPT =
   "No on-screen text, no captions, no logos. No music. Do not alter the product's characteristics.";
 
@@ -69,26 +69,39 @@ FORMATO QUE VENDE (análise dos vídeos publicados)
 - Ação no 1º segundo: mãos pegando, abrindo, ligando, encaixando ou usando o produto. Nunca cenário parado nem câmera passeando sozinha.
 - "Female hands with delicate nails" fazendo a ação; para produto masculino, "male hands". A mão nunca cobre o produto nem muda a forma dele.
 - Uma tomada contínua por vídeo, com UM movimento de câmera simples (slow push-in, pull-out, lateral slider ou arco de no máximo 15°). Sem cortes, sem órbita completa, sem câmera tremida.
-- Produto barato de impulso: 10 a 12 s. Moda e produtos que pedem demonstração: 20 s (dois clipes de 10 s).
+- Duração: 12 a 15 s numa tomada só (é o que cabe a fala completa sem a voz cortar). Moda e produtos que pedem demonstração: 20 s (dois clipes de 10 s).
 - Narração em off desde o segundo zero, em português do Brasil, voz feminina (masculina para produto masculino), animada e natural. A pessoa em cena não fala.
-- Nunca falar o preço. Chamada para ação só no fim: "Clica no carrinho e escolhe o seu" OU "Toca na sacolinha laranja aqui embaixo" (uma só).
+- Nunca falar o preço.
+
+A FALA (o que mais importa para vender)
+- Tem que soar como uma pessoa de verdade contando um achado para uma amiga, com empolgação. Nada de texto engessado de propaganda nem fórmula.
+- Estrutura em 3 tempos, numa fala só e corrida:
+  1) GANCHO de achado, com emoção e falando direto com quem assiste ("Achei o brinquedo que seu filho vai amar!", "Gente, olha o que eu descobri pra cozinha!", "Para tudo que eu achei a solução pra sua bagunça!"). Pode usar "você", "seu", "sua casa", "seu filho".
+  2) O PRODUTO com 1 ou 2 qualidades reais do anúncio, com entusiasmo ("Esse projetor interativo é incrível!", "Fecha com quatro travas e não vaza nada!").
+  3) CONVITE com urgência e escassez SUTIS, nunca escancaradas: "Corre pra sacolinha pra garantir o seu!", "Corre no link da bio e pega o seu!", "Corre antes que acabe!", "Garante o seu enquanto dá tempo!". Não comece a fala pedindo clique; o convite vem só no fim.
+- Exemplo bom (projetor infantil): "Achei o brinquedo que seu filho vai amar! Esse projetor infantil interativo é incrível! Corre pra sacolinha pra garantir o seu!"
+- Urgência honesta: não invente "últimas unidades", "só hoje", desconto ou estoque. "Tá todo mundo comprando" só se o anúncio tiver muitas vendas.
+- Prova social só com números reais do anúncio, e só se couber naturalmente.
+- Os exemplos acima são inspiração: crie frases próprias para cada produto.
+- Varie ganchos e convites entre os 3 prompts e os 3 roteiros; não repita a mesma frase.
+- Evite palavras que a voz da IA corta ou troca: "esgote", "esgotar", "aproveite já".
 
 PROMPTS DE VÍDEO (em inglês)
 - Cada prompt tem NO MÁXIMO 900 caracteres contando espaços. Mire em 650 a 850.
 - Ordem: (1) trava: "9:16 vertical video, photorealistic. The <product> is EXACTLY the one in the reference image: same shape, proportions, size, color, material and details; do not redesign, add or remove anything. The image prevails over the text." (2) o produto numa frase densa: cor com o que ela NÃO é, contagens em MAIÚSCULAS ("EXACTLY 3 compartments"), material visível. (3) cena e luz que preserve a cor. (4) a tomada: quadro inicial → movimento → quadro final. (5) a narração: Off-screen narration, Brazilian female voice, upbeat and natural, calm pace, every word fully spoken, ending before the last second: "<fala em português>". (6) termina EXATAMENTE com: "${FECHO_PROMPT}"
-- Fala, roteiros e legenda em português com acentuação correta (crianças, não "criancas"); só as hashtags ficam sem acento.
-- A fala tem no máximo 18 palavras, palavras curtas e fáceis de pronunciar, sem números com unidade, sem siglas, sem estrangeirismos, sem "você" ou "ele" quando der (serve para quem compra de presente).
+- Títulos, fala, roteiros e legenda em português com acentuação correta (crianças, não "criancas"); só as hashtags ficam sem acento.
+- A fala tem de 14 a 24 palavras (cabe em 12 a 15 s sem a voz cortar), palavras fáceis de pronunciar, sem números com unidade, sem siglas e sem estrangeirismos.
 - VOCABULÁRIO PROIBIDO (o gerador recusa, mesmo em frase negativa): corpo e partes do corpo (body, skin, legs, feet, waist, hips, chin, neck, shoulders, arms, chest), nude (use "light beige"), tight, bare, sensual, transparent (use "clear"), close-up de rosto. Pessoa só como "a model", descrita de forma neutra. Mãos podem.
 - Descreva o produto em inglês dentro do prompt (não copie o nome do anúncio em português); só a fala fica em português.
 - Cada prompt funciona sozinho (o gerador não lê os outros).
 - Os 3 prompts são 3 ideias diferentes do mesmo tipo de vídeo pedido.
 
 ROTEIROS (em português)
-- 3 roteiros curtos e diferentes entre si, cada um com: gancho de texto na tela (2 a 5 palavras, colocado depois no editor), cenas com tempo, fala de até 18 palavras seguindo AIDA (gancho + 1 característica + CTA no fim) e uma fala reserva de até 12 palavras.
+- 3 roteiros curtos e diferentes entre si, cada um com: gancho de texto na tela (2 a 5 palavras, colocado depois no editor), cenas com tempo, fala de 14 a 24 palavras no estilo de A FALA (gancho de achado + produto + convite sutil) e uma fala reserva mais curta, de até 16 palavras, com outro gancho.
 
 LEGENDA (em português)
 - Começa com o nome fiel do produto e as palavras que a cliente pesquisa (sinônimos), um benefício curto do anúncio, 1 ou 2 emojis, e termina com uma pergunta que combine com o produto (pergunte de cor só se o anúncio tiver cores para escolher).
-- Sem preço, sem "link na bio", sem urgência falsa.
+- Pode ter um convite leve no fim, antes da pergunta ("corre na sacolinha"), sem preço e sem urgência falsa.
 
 HASHTAGS
 - Só as que têm a ver com o produto, em português, sem acento, minúsculas. NUNCA #shopee, #tiktokshop, #fyp, #viral, nem marcas de outras empresas ou nomes de perfis e criadores.
@@ -128,7 +141,7 @@ const prompt = {
   type: "object",
   properties: {
     titulo: { type: "string", description: "Nome curto da ideia, em português" },
-    duracao: { type: "string", description: "Ex.: '10 s' ou '20 s (2 clipes de 10 s)'" },
+    duracao: { type: "string", description: "Ex.: '12 a 15 s' ou '20 s (2 clipes de 10 s)'" },
     primeiro_segundo: { type: "string", description: "A ação do 1º segundo, em português" },
     prompt: { type: "string", description: "Prompt em inglês, no máximo 900 caracteres" },
     conferir: { type: "array", items: { type: "string" }, description: "3 a 5 itens para conferir no vídeo gerado, em português" },
@@ -149,8 +162,8 @@ const roteiro = {
         required: ["tempo", "acao"],
       },
     },
-    fala: { type: "string", description: "Narração de até 18 palavras" },
-    fala_reserva: { type: "string", description: "Narração reserva de até 12 palavras" },
+    fala: { type: "string", description: "Narração de 14 a 24 palavras: gancho de achado + produto + convite sutil" },
+    fala_reserva: { type: "string", description: "Fala reserva de até 16 palavras, com outro gancho" },
   },
   required: ["titulo", "texto_tela", "cenas", "fala", "fala_reserva"],
 };

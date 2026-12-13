@@ -7,6 +7,8 @@ const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 export const metadata: Metadata = {
   title: "Garimpeiro",
   description: "Produtos para afiliada e estúdio de conteúdo com IA",
+  applicationName: "Garimpeiro",
+  appleWebApp: { capable: true, title: "Garimpeiro", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

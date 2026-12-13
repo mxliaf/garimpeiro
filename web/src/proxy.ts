@@ -47,5 +47,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Tudo, menos arquivos estáticos e a rota da extensão (que usa token próprio).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/capture|.*\\.(?:png|jpg|jpeg|svg|webp|ico)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|api/capture|.*\\.(?:png|jpg|jpeg|svg|webp|ico)$).*)"],
 };
