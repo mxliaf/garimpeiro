@@ -1,7 +1,7 @@
 import "server-only";
 import { ThinkingLevel, type Part } from "@google/genai";
 import { gemini, MODELO_GEMINI, MODELO_RAPIDO } from "@/lib/gemini";
-import type { supabaseServidor } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * Fotos do produto e "ficha visual": o que a IA vê nas fotos reais do anúncio
@@ -23,7 +23,7 @@ export const MAX_FOTOS = 10;
 const FOTOS_NO_PEDIDO = 6;
 const LIMITE_FOTO = 5 * 1024 * 1024;
 
-type Supabase = Awaited<ReturnType<typeof supabaseServidor>>;
+type Supabase = SupabaseClient;
 type Brutos = Record<string, unknown>;
 
 /** Capa primeiro, depois as fotos enviadas, sem repetir. */
@@ -40,8 +40,31 @@ export function fichaDe(brutos: unknown): FichaVisual | null {
 
 export const mesmasFotos = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
-/** Baixa as fotos para mandar ao Gemini. As que falharem ficam de fora. */
-export async function baixarFotos(urls: string[], max = FOTOS_NO_PEDIDO): Promise<Part[]> {
+/** De que é cada foto (ex.: "Cor: Dourado"), quando a extensão soube dizer. */
+export function legendasDe(brutos: unknown): Record<string, string> {
+  const l = (brutos as Brutos | null)?.legendas_fotos;
+  return l && typeof l === "object" ? (l as Record<string, string>) : {};
+}
+
+type Variacao = { grupo: string; opcoes: { nome: string }[] };
+type Especificacao = { nome: string; valor: string };
+
+/** Especificações e variações que a extensão trouxe do anúncio, em texto para a IA. */
+export function detalhesDoProduto(brutos: unknown): string | undefined {
+  const b = (brutos as Brutos | null) ?? {};
+  const linhas: string[] = [];
+  const espec = Array.isArray(b.especificacoes) ? (b.especificacoes as Especificacao[]) : [];
+  if (espec.length) linhas.push(`Especificações: ${espec.map((e) => `${e.nome}: ${e.valor}`).join("; ")}`);
+  const vars = Array.isArray(b.variacoes) ? (b.variacoes as Variacao[]) : [];
+  for (const v of vars) linhas.push(`Variações de ${v.grupo}: ${v.opcoes.map((o) => o.nome).join(", ")}`);
+  return linhas.length ? linhas.join("\n").slice(0, 3000) : undefined;
+}
+
+/**
+ * Baixa as fotos para mandar ao Gemini, cada uma com a legenda dela (Foto 2 — Cor: Dourado).
+ * As que falharem ficam de fora.
+ */
+export async function baixarFotos(urls: string[], max = FOTOS_NO_PEDIDO, legendas: Record<string, string> = {}): Promise<Part[]> {
   const partes = await Promise.all(
     urls.slice(0, max).map(async (url): Promise<Part | null> => {
       if (!url.startsWith("https://")) return null;
@@ -57,8 +80,17 @@ export async function baixarFotos(urls: string[], max = FOTOS_NO_PEDIDO): Promis
       }
     }),
   );
-  return partes.filter((p): p is Part => p !== null);
+  const saida: Part[] = [];
+  partes.forEach((p, i) => {
+    if (!p) return;
+    const legenda = legendas[urls[i]];
+    saida.push({ text: `Foto ${i + 1}${i === 0 ? " (principal)" : ""}${legenda ? ` — ${legenda}` : ""}:` }, p);
+  });
+  return saida;
 }
+
+/** Quantas fotos de verdade há nas partes (as legendas são texto). */
+export const contarFotos = (partes: Part[]) => partes.filter((p) => p.inlineData).length;
 
 const ESQUEMA_FICHA = {
   type: "object",
@@ -78,10 +110,12 @@ const ESQUEMA_FICHA = {
   propertyOrdering: ["texto", "frase_en"],
 };
 
-const PEDIDO_FICHA = (titulo: string, descricao?: string | null, n = 1) =>
+const PEDIDO_FICHA = (titulo: string, descricao?: string | null, n = 1, detalhes?: string) =>
   [
     `Estas ${n} fotos são do anúncio real deste produto: "${titulo}".`,
     descricao ? `Texto do anúncio (pode ajudar com material e medidas): ${descricao.slice(0, 2000)}` : "",
+    detalhes ? `Detalhes do anúncio:\n${detalhes}` : "",
+    "Fotos com legenda de variação (ex.: Cor: Dourado) mostram aquela opção: use-as para listar as variações, não para a cor principal.",
     "",
     "Descreva o produto EXATAMENTE como aparece nas fotos, para um gerador de vídeo por IA reproduzir sem mudar nada.",
     "- A PRIMEIRA foto é a principal: descreva a cor e a versão dela. Outras cores ou modelos que aparecerem, liste à parte como variações.",
@@ -109,10 +143,16 @@ async function chamarFicha(modelo: string, partes: Part[]) {
 }
 
 /** Lê as fotos com o Gemini e devolve a ficha visual (sem gravar). */
-export async function lerFicha(fotos: string[], titulo: string, descricao?: string | null) {
-  const imagens = await baixarFotos(fotos);
-  if (!imagens.length) return null;
-  const partes: Part[] = [...imagens, { text: PEDIDO_FICHA(titulo, descricao, imagens.length) }];
+export async function lerFicha(
+  fotos: string[],
+  titulo: string,
+  descricao?: string | null,
+  extras: { legendas?: Record<string, string>; detalhes?: string } = {},
+) {
+  const imagens = await baixarFotos(fotos, FOTOS_NO_PEDIDO + 2, extras.legendas);
+  const n = contarFotos(imagens);
+  if (!n) return null;
+  const partes: Part[] = [...imagens, { text: PEDIDO_FICHA(titulo, descricao, n, extras.detalhes) }];
   try {
     return await chamarFicha(MODELO_GEMINI, partes);
   } catch {
@@ -137,7 +177,10 @@ export async function garantirFicha(supabase: Supabase, produtoId: string, forca
   if (!fotos.length) return atual;
   if (!forcar && atual && (atual.editada || mesmasFotos(atual.fotos ?? [], fotos))) return atual;
 
-  const lida = await lerFicha(fotos, p.titulo, p.descricao);
+  const lida = await lerFicha(fotos, p.titulo, p.descricao, {
+    legendas: legendasDe(p.dados_brutos),
+    detalhes: detalhesDoProduto(p.dados_brutos),
+  });
   if (!lida) return atual;
   const ficha: FichaVisual = { ...lida, fotos, gerada_em: new Date().toISOString() };
   await supabase

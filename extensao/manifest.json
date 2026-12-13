@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Garimpeiro — Captura",
   "short_name": "Garimpeiro",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Manda o produto aberto na Shopee ou no TikTok Shop para a caixa de entrada do Garimpeiro.",
   "permissions": ["storage", "activeTab", "scripting"],
   "action": {

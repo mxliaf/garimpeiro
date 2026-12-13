@@ -138,9 +138,10 @@ export function FotosProduto({
           <ImagePlus className="size-5 text-emerald-600" /> Fotos do anúncio
         </h2>
         <p className="mt-1 text-sm text-zinc-500">
-          Para o vídeo sair igual ao produto, envie as fotos do anúncio. Na Shopee, clique em cada foto, depois com o botão direito em{" "}
-          <b className="font-medium text-zinc-700">Salvar imagem como…</b> e envie aqui (até {MAX_FOTOS}; a primeira é a capa). A IA lê as
-          fotos e anota cores, material e detalhes; o Estúdio escreve os prompts olhando para elas.
+          Para o vídeo sair igual ao produto, o app precisa das fotos do anúncio. O jeito mais fácil: abra o produto na Shopee e clique em{" "}
+          <b className="font-medium text-zinc-700">Capturar</b> na extensão — as fotos e a descrição vêm sozinhas. Ou salve as fotos e envie
+          aqui (até {MAX_FOTOS}; a primeira é a capa). A IA lê as fotos e anota cores, material e detalhes; o Estúdio escreve os prompts
+          olhando para elas.
         </p>
       </div>
 

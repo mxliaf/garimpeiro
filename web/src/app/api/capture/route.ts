@@ -1,5 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
+import { after } from "next/server";
 import { z } from "zod";
+import { garantirFicha } from "@/lib/estudio/ficha";
+import { guardarFotosDaLoja } from "@/lib/fotos-loja";
 import { estruturarProduto } from "@/lib/gemini";
 import { classificarNicho } from "@/lib/nichos";
 import { CAMPOS_DA_IA, Produto } from "@/lib/produto";
@@ -14,6 +17,9 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
  */
 
 // A extensão chama de outra origem (chrome-extension://). Sem cookies: a proteção é o token.
+// baixar as fotos e ler com a IA pode levar alguns segundos
+export const maxDuration = 60;
+
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -77,33 +83,86 @@ export async function POST(request: Request) {
     return responder({ ok: false, erro: "Não achei o nome do produto nesta página. Abra a página do produto e tente de novo." }, 422);
   }
 
-  const linha = {
-    ...p,
+  // o que não é coluna da tabela vai para dados_brutos (fotos são guardadas à parte, logo abaixo)
+  const { fotos: fotosDaLoja, legendas_fotos, variacoes, especificacoes, ...campos } = p;
+  const linha: Record<string, unknown> & { titulo: string; dados_brutos: Record<string, unknown> } = {
+    ...campos,
     titulo: p.titulo,
     nicho: classificarNicho(p.nicho, p.titulo),
     vendas: p.vendas === undefined ? undefined : Math.round(p.vendas),
-    dados_brutos: { ...(p.dados_brutos ?? {}), ...(usouIa ? { estruturado_por_ia: true } : {}) },
+    dados_brutos: {
+      ...(p.dados_brutos ?? {}),
+      ...(usouIa ? { estruturado_por_ia: true } : {}),
+      ...(variacoes?.length ? { variacoes } : {}),
+      ...(especificacoes?.length ? { especificacoes } : {}),
+    },
   };
 
   const banco = supabaseAdmin();
+  type Existente = { id: string; titulo: string; descricao: string | null; imagem_url: string | null; dados_brutos: Record<string, unknown> | null };
+  let existente: Existente | null = null;
   if (p.origem_id) {
-    // produto que já veio de uma planilha: não perder a ideia de vídeo e o link da oferta
-    const { data: atual } = await banco
+    const { data: achado } = await banco
       .from("produtos")
-      .select("dados_brutos")
+      .select("id, titulo, descricao, imagem_url, dados_brutos")
       .eq("fonte", p.fonte)
       .eq("origem_id", p.origem_id)
       .maybeSingle();
-    if (atual?.dados_brutos) linha.dados_brutos = { ...atual.dados_brutos, ...linha.dados_brutos };
+    existente = achado as Existente | null;
   }
-  const consulta = p.origem_id
-    ? banco.from("produtos").upsert(linha, { onConflict: "fonte,origem_id" })
-    : banco.from("produtos").insert(linha);
-  const { data, error } = await consulta.select("id").single();
 
-  if (error) {
-    console.error("capture: erro ao gravar", error.message);
-    return responder({ ok: false, erro: "Não consegui gravar no banco." }, 500);
+  let id: string;
+  if (existente) {
+    // já estava no app (ex.: veio da planilha): completa sem apagar o que você já tinha
+    const { titulo: _titulo, ...resto } = linha;
+    void _titulo;
+    const atualizar: Record<string, unknown> = {
+      ...resto,
+      dados_brutos: { ...(existente.dados_brutos ?? {}), ...linha.dados_brutos },
+      atualizado_em: new Date().toISOString(),
+    };
+    // a capa que você escolheu e uma descrição mais completa ficam
+    if (existente.imagem_url?.includes("/storage/v1/object/public/")) delete atualizar.imagem_url;
+    if ((existente.descricao?.length ?? 0) > (p.descricao?.length ?? 0)) delete atualizar.descricao;
+    const { error } = await banco.from("produtos").update(atualizar).eq("id", existente.id);
+    if (error) {
+      console.error("capture: erro ao atualizar", error.message);
+      return responder({ ok: false, erro: "Não consegui gravar no banco." }, 500);
+    }
+    id = existente.id;
+  } else {
+    const { data, error } = await banco.from("produtos").insert(linha).select("id").single();
+    if (error || !data) {
+      console.error("capture: erro ao gravar", error?.message);
+      return responder({ ok: false, erro: "Não consegui gravar no banco." }, 500);
+    }
+    id = data.id;
   }
-  return responder({ ok: true, id: data.id, titulo: linha.titulo, ia: usouIa, url: `/produtos/${data.id}` }, 201);
+
+  // fotos do anúncio → espaço "fotos" do app; depois a IA lê as fotos (sem segurar a resposta)
+  let fotos = { novas: 0, total: 0 };
+  if (fotosDaLoja?.length) {
+    try {
+      fotos = await guardarFotosDaLoja(banco, id, fotosDaLoja, legendas_fotos);
+    } catch (erro) {
+      console.error("capture: erro ao guardar fotos", erro instanceof Error ? erro.message : erro);
+    }
+    if (fotos.novas) after(() => garantirFicha(banco, id).catch(() => null));
+  }
+
+  return responder(
+    {
+      ok: true,
+      id,
+      titulo: existente?.titulo ?? linha.titulo,
+      ia: usouIa,
+      atualizado: Boolean(existente),
+      fotos: fotos.total,
+      fotos_novas: fotos.novas,
+      detalhes: Boolean(especificacoes?.length),
+      variacoes: variacoes?.length ?? 0,
+      url: `/produtos/${id}`,
+    },
+    existente ? 200 : 201,
+  );
 }

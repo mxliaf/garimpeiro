@@ -88,7 +88,13 @@ $("capturar").addEventListener("click", async () => {
     const corpo = await resposta.json().catch(() => ({}));
     if (resposta.status === 401) throw new Error("Token recusado. Confira em Configurar.");
     if (!resposta.ok || !corpo.ok) throw new Error(corpo.erro || `O app respondeu ${resposta.status}.`);
-    avisar(status, `Enviado com sucesso! ${corpo.titulo ? `“${corpo.titulo.slice(0, 60)}”` : ""}`, "ok", appUrl + corpo.url);
+    const partes = [corpo.atualizado ? "Produto atualizado!" : "Enviado com sucesso!"];
+    if (corpo.titulo) partes.push(`“${corpo.titulo.slice(0, 60)}”`);
+    if (corpo.fotos) partes.push(`${corpo.fotos} ${corpo.fotos === 1 ? "foto" : "fotos"}${corpo.fotos_novas ? ` (${corpo.fotos_novas} novas)` : ""}.`);
+    if (corpo.variacoes) partes.push("Variações salvas.");
+    if (corpo.detalhes) partes.push("Detalhes salvos.");
+    else if (produto.fonte === "shopee") partes.push("Dica: role a página até “Detalhes do produto” e capture de novo para trazer material e medidas.");
+    avisar(status, partes.join(" "), "ok", appUrl + corpo.url);
   } catch (erro) {
     const msg = erro instanceof TypeError ? "Não consegui falar com o app. Confira o endereço em Configurar." : erro.message;
     avisar(status, msg, "erro");

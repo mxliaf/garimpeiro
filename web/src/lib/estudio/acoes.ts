@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { garantirFicha, fotosDoProduto } from "@/lib/estudio/ficha";
+import { detalhesDoProduto, fotosDoProduto, garantirFicha, legendasDe } from "@/lib/estudio/ficha";
 import { gerarPacote, type Modo } from "@/lib/estudio/gerar";
 import {
   DESTINOS,
@@ -58,7 +58,13 @@ async function carregarProduto(supabase: Supabase, { produtoId, viralSlug }: Alv
       .maybeSingle();
     if (!data) return null;
     const { imagem_url, dados_brutos, ...produto } = data;
-    return { ...(produto as DadosProduto), imagem_url, fotos: fotosDoProduto(imagem_url, dados_brutos) };
+    return {
+      ...(produto as DadosProduto),
+      detalhes: detalhesDoProduto(dados_brutos),
+      imagem_url,
+      fotos: fotosDoProduto(imagem_url, dados_brutos),
+      legendas: legendasDe(dados_brutos),
+    };
   }
   // viral da gringa: a capa do vídeo mais visto mostra o produto em uso
   const { data } = await supabase
@@ -75,7 +81,8 @@ async function carregarProduto(supabase: Supabase, { produtoId, viralSlug }: Alv
     nicho: data.nicho,
     imagem_url: data.capa,
     fotos: data.capa ? [data.capa] : [],
-  } as DadosProduto & { imagem_url?: string | null; fotos: string[] };
+    legendas: {} as Record<string, string>,
+  } as DadosProduto & { imagem_url?: string | null; fotos: string[]; legendas: Record<string, string> };
 }
 
 function mensagemDeErro(erro: unknown): string {
@@ -121,6 +128,7 @@ export async function gerarConteudo(entrada: z.input<typeof Pedido>): Promise<Re
     pacote = await gerarPacote({
       produto,
       fotos: produto.fotos,
+      legendas: produto.legendas,
       ficha,
       tipo: tipo as TipoVideo,
       estilo: estilo as EstiloVisual,
@@ -181,7 +189,7 @@ export async function refinarConteudo(entrada: z.input<typeof Ajuste>): Promise<
   const ficha = alvo.produtoId ? await garantirFicha(supabase, alvo.produtoId).catch(() => null) : null;
   let pacote;
   try {
-    pacote = await gerarPacote({ produto, fotos: produto.fotos, ficha, tipo, estilo, destino, modo, anterior: { resultado: anterior, pedido } });
+    pacote = await gerarPacote({ produto, fotos: produto.fotos, legendas: produto.legendas, ficha, tipo, estilo, destino, modo, anterior: { resultado: anterior, pedido } });
   } catch (erro) {
     return { ok: false, erro: mensagemDeErro(erro) };
   }

@@ -39,6 +39,19 @@ export const Produto = z.object({
   link_produto: url,
   link_afiliado: url,
   texto_capturado: z.string().max(20_000).optional(),
+  // vindos da extensão: fotos do anúncio, de que é cada foto, variações e especificações
+  fotos: z.array(z.url({ protocol: /^https$/ }).max(2000)).max(20).optional(),
+  legendas_fotos: z.record(z.string().max(2000), z.string().max(120)).optional(),
+  variacoes: z
+    .array(
+      z.object({
+        grupo: z.string().trim().max(40),
+        opcoes: z.array(z.object({ nome: z.string().trim().max(80), foto: z.string().max(2000).optional() })).max(80),
+      }),
+    )
+    .max(6)
+    .optional(),
+  especificacoes: z.array(z.object({ nome: z.string().trim().max(60), valor: z.string().trim().max(300) })).max(40).optional(),
   dados_brutos: z.record(z.string(), z.unknown()).optional(),
 }).refine((p) => p.titulo || (p.texto_capturado && p.texto_capturado.trim().length >= 20), {
   message: "Mande o título do produto ou o texto da página (texto_capturado).",

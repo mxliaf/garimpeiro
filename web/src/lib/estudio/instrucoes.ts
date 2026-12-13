@@ -197,6 +197,8 @@ HASHTAGS
 export type DadosProduto = {
   titulo: string;
   descricao?: string | null;
+  /** especificações e variações do anúncio (vindas da extensão) */
+  detalhes?: string | null;
   loja?: string | null;
   nicho?: string | null;
   vendas?: number | null;
@@ -232,6 +234,7 @@ export function montarPedido(
     p.vendas ? `- Vendidos (prova social real): ${p.vendas}` : null,
     p.avaliacao ? `- Nota (prova social real): ${p.avaliacao}` : null,
     p.descricao ? `- Descrição do anúncio: ${p.descricao.slice(0, 3000)}` : null,
+    p.detalhes ? `- Detalhes do anúncio:\n${p.detalhes.slice(0, 3000)}` : null,
     ...(visual?.ficha
       ? [
           "",

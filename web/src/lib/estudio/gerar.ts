@@ -1,7 +1,7 @@
 import "server-only";
 import { ThinkingLevel, type Part } from "@google/genai";
 import { gemini, MODELO_GEMINI, MODELO_RAPIDO } from "@/lib/gemini";
-import { baixarFotos } from "./ficha";
+import { baixarFotos, contarFotos } from "./ficha";
 import {
   ESQUEMA_RESULTADO,
   FECHO_PROMPT,
@@ -147,6 +147,8 @@ export async function gerarPacote(opcoes: {
   produto: DadosProduto;
   /** fotos do anúncio, a capa primeiro */
   fotos?: string[];
+  /** de que é cada foto (ex.: "Cor: Dourado") */
+  legendas?: Record<string, string>;
   /** o que a IA viu nas fotos (corrigível pela usuária) */
   ficha?: { texto: string; frase_en: string } | null;
   tipo: TipoVideo;
@@ -157,13 +159,14 @@ export async function gerarPacote(opcoes: {
   anterior?: PacoteAnterior;
 }): Promise<PacoteGerado> {
   let modelo = opcoes.modo === "rapido" ? MODELO_RAPIDO : MODELO_GEMINI;
-  const imagens = await baixarFotos(opcoes.fotos ?? []);
+  const imagens = await baixarFotos(opcoes.fotos ?? [], undefined, opcoes.legendas);
+  const nFotos = contarFotos(imagens);
   const partes: Part[] = [
     ...imagens,
     {
       text: montarPedido(opcoes.produto, opcoes.tipo, opcoes.estilo, opcoes.destino, opcoes.observacao, opcoes.anterior, {
         ficha: opcoes.ficha ?? undefined,
-        fotos: imagens.length,
+        fotos: nFotos,
       }),
     },
   ];
@@ -210,5 +213,5 @@ export async function gerarPacote(opcoes: {
     }
   }
 
-  return { resultado, modelo, avisos: [...avisosExtras, ...problemas], usouFoto: imagens.length > 0, fotosUsadas: imagens.length };
+  return { resultado, modelo, avisos: [...avisosExtras, ...problemas], usouFoto: nFotos > 0, fotosUsadas: nFotos };
 }
