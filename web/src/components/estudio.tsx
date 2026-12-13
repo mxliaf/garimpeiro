@@ -16,10 +16,12 @@ import {
 import { Copiar } from "@/components/copiar";
 import { dataHora } from "@/lib/formato";
 import {
+  DESTINOS,
   ESTILOS,
-  LIMITE_PROMPT,
   TIPOS_VIDEO,
+  limiteDoDestino,
   storyboardEmTexto,
+  type Destino,
   type EstiloVisual,
   type ResultadoEstudio,
   type TipoVideo,
@@ -41,8 +43,11 @@ const SUGESTOES_AJUSTE = [
   "Voz masculina",
 ];
 
+const NOTA_FLOW = "No Flow, uma geração faz até 15 s nos planos pagos do Google AI; no grátis, até 10 s (estenda a cena para completar).";
+
 const nomeTipo = (t: string) => TIPOS_VIDEO[t as TipoVideo]?.nome ?? t;
 const nomeEstilo = (e?: string) => (e ? (ESTILOS[e as EstiloVisual]?.nome ?? e) : null);
+const destinoDe = (r: { destino?: string }): Destino => (r.destino === "google_flow" ? "google_flow" : "youtube_create");
 const temStoryboard = (r: Conteudo["resultado"]): r is ResultadoEstudio & Conteudo["resultado"] =>
   Array.isArray((r as ResultadoEstudio).storyboard);
 
@@ -64,6 +69,7 @@ function useCronometro(ativo: boolean) {
 export function Estudio({ alvo, historico }: { alvo: { produtoId: string } | { viralSlug: string }; historico: Conteudo[] }) {
   const [tipo, setTipo] = useState<TipoVideo>("review");
   const [estilo, setEstilo] = useState<EstiloVisual>("ugc_caseiro");
+  const [destino, setDestino] = useState<Destino>("youtube_create");
   const [modo, setModo] = useState<Modo>("caprichado");
   const [observacao, setObservacao] = useState("");
   const [pacotes, setPacotes] = useState(historico);
@@ -74,7 +80,7 @@ export function Estudio({ alvo, historico }: { alvo: { produtoId: string } | { v
   function gerar() {
     setErro("");
     iniciar(async () => {
-      const r = await gerarConteudo({ ...alvo, tipo, estilo, modo, observacao: observacao || undefined });
+      const r = await gerarConteudo({ ...alvo, tipo, estilo, destino, modo, observacao: observacao || undefined });
       if (r.ok) setPacotes((atual) => [r.conteudo, ...atual]);
       else setErro(r.erro);
     });
@@ -136,6 +142,11 @@ export function Estudio({ alvo, historico }: { alvo: { produtoId: string } | { v
           </div>
         </fieldset>
 
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium text-zinc-700">Onde você vai gerar o vídeo</legend>
+          <SeletorDestino destino={destino} setDestino={setDestino} />
+        </fieldset>
+
         <label className="block">
           <span className="mb-2 block text-sm font-medium text-zinc-700">
             Pedido extra <span className="font-normal text-zinc-400">(opcional)</span>
@@ -179,6 +190,30 @@ export function Estudio({ alvo, historico }: { alvo: { produtoId: string } | { v
   );
 }
 
+function SeletorDestino({ destino, setDestino }: { destino: Destino; setDestino: (d: Destino) => void }) {
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-2 sm:max-w-xl">
+        {(Object.keys(DESTINOS) as Destino[]).map((d) => (
+          <button
+            key={d}
+            type="button"
+            onClick={() => setDestino(d)}
+            aria-pressed={destino === d}
+            className={`rounded-2xl px-3 py-2.5 text-left ring-1 transition ${
+              destino === d ? "bg-sky-50 ring-2 ring-sky-600" : "bg-white ring-zinc-200 hover:ring-zinc-300"
+            }`}
+          >
+            <span className="block text-sm font-semibold">{DESTINOS[d].nome}</span>
+            <span className="mt-0.5 block text-xs leading-snug text-zinc-500">{DESTINOS[d].resumo}</span>
+          </button>
+        ))}
+      </div>
+      {destino === "google_flow" && <p className="text-xs text-zinc-500">{NOTA_FLOW}</p>}
+    </div>
+  );
+}
+
 function SeletorModo({ modo, setModo }: { modo: Modo; setModo: (m: Modo) => void }) {
   return (
     <div className="inline-flex rounded-xl bg-zinc-100 p-1" role="group" aria-label="Modo">
@@ -214,6 +249,8 @@ function Pacote({
   onNovaVersao: (c: Conteudo) => void;
 }) {
   const varios = r.prompts_video.length > 1;
+  const destino = destinoDe(r);
+  const limite = limiteDoDestino(destino);
   return (
     <details open={aberto} className="group rounded-3xl bg-white ring-1 ring-zinc-200">
       <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-4 sm:px-6">
@@ -221,6 +258,7 @@ function Pacote({
           <span className="font-semibold">{r.titulo || nomeTipo(conteudo.tipo_video)}</span>
           <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700">{nomeTipo(conteudo.tipo_video)}</span>
           {nomeEstilo(r.estilo) && <span className="rounded-full bg-violet-50 px-2 py-0.5 text-xs text-violet-700">{nomeEstilo(r.estilo)}</span>}
+          <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-700">{DESTINOS[destinoDe(r)].nome}</span>
           {(r.versao ?? 1) > 1 && <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">versão {r.versao}</span>}
         </span>
         <span className="text-xs text-zinc-500">
@@ -296,7 +334,10 @@ function Pacote({
           </p>
         </Bloco>
 
-        <Bloco icone={Sparkles} titulo={varios ? "Prompts de vídeo (2 clipes, inglês, 9:16)" : "Prompt de vídeo (inglês, 9:16)"}>
+        <Bloco
+          icone={Sparkles}
+          titulo={`${varios ? "Prompts de vídeo, 2 clipes" : "Prompt de vídeo"} para o ${DESTINOS[destino].nome} (inglês, 9:16)`}
+        >
           {r.usou_foto === false && (
             <p className="text-xs text-zinc-500">A foto do produto não pôde ser lida; os prompts saíram só pelo texto do anúncio.</p>
           )}
@@ -313,8 +354,8 @@ function Pacote({
                 <p className="mt-3 flex-1 whitespace-pre-wrap rounded-xl bg-white p-3 font-mono text-xs leading-relaxed text-zinc-800 ring-1 ring-zinc-200">
                   {p.prompt}
                 </p>
-                <p className={`mt-1.5 text-right text-[11px] ${p.prompt.length > LIMITE_PROMPT ? "font-semibold text-red-600" : "text-zinc-400"}`}>
-                  {p.prompt.length}/{LIMITE_PROMPT} caracteres
+                <p className={`mt-1.5 text-right text-[11px] ${p.prompt.length > limite ? "font-semibold text-red-600" : "text-zinc-400"}`}>
+                  {p.prompt.length}/{limite} caracteres
                 </p>
                 {p.conferir?.length > 0 && (
                   <details className="mt-2 text-xs text-zinc-600">
@@ -333,14 +374,24 @@ function Pacote({
 
         <LegendaHashtags legenda={r.legenda} hashtags={r.hashtags} />
 
-        <Refinar conteudoId={conteudo.id} onNovaVersao={onNovaVersao} />
+        <Refinar conteudoId={conteudo.id} destinoAtual={destino} onNovaVersao={onNovaVersao} />
       </div>
     </details>
   );
 }
 
-function Refinar({ conteudoId, onNovaVersao }: { conteudoId: string; onNovaVersao: (c: Conteudo) => void }) {
+function Refinar({
+  conteudoId,
+  destinoAtual,
+  onNovaVersao,
+}: {
+  conteudoId: string;
+  destinoAtual: Destino;
+  onNovaVersao: (c: Conteudo) => void;
+}) {
   const [pedido, setPedido] = useState("");
+  const [destino, setDestino] = useState<Destino>(destinoAtual);
+  const trocouDestino = destino !== destinoAtual;
   const [modo, setModo] = useState<Modo>("rapido");
   const [erro, setErro] = useState("");
   const [refinando, iniciar] = useTransition();
@@ -349,7 +400,7 @@ function Refinar({ conteudoId, onNovaVersao }: { conteudoId: string; onNovaVersa
   function refinar() {
     setErro("");
     iniciar(async () => {
-      const r = await refinarConteudo({ conteudoId, pedido, modo });
+      const r = await refinarConteudo({ conteudoId, pedido, destino, modo });
       if (r.ok) {
         setPedido("");
         onNovaVersao(r.conteudo);
@@ -363,7 +414,10 @@ function Refinar({ conteudoId, onNovaVersao }: { conteudoId: string; onNovaVersa
       <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-800">
         <PenLine className="size-4 text-emerald-600" /> Refinar
       </h3>
-      <p className="text-xs text-zinc-600">Diga o que mudar. Sai uma nova versão do storyboard e dos prompts, e esta continua guardada.</p>
+      <p className="text-xs text-zinc-600">
+        Diga o que mudar ou troque onde vai gerar. Sai uma nova versão do storyboard e dos prompts, e esta continua guardada.
+      </p>
+      <SeletorDestino destino={destino} setDestino={setDestino} />
       <div className="flex flex-wrap gap-1.5">
         {SUGESTOES_AJUSTE.map((s) => (
           <button
@@ -389,11 +443,11 @@ function Refinar({ conteudoId, onNovaVersao }: { conteudoId: string; onNovaVersa
         <button
           type="button"
           onClick={refinar}
-          disabled={refinando || pedido.trim().length < 3}
+          disabled={refinando || (pedido.trim().length < 3 && !trocouDestino)}
           className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
         >
           {refinando ? <LoaderCircle className="size-4 animate-spin" /> : <PenLine className="size-4" />}
-          {refinando ? `Refinando… ${segundos}s` : "Refinar"}
+          {refinando ? `Refinando… ${segundos}s` : trocouDestino && !pedido.trim() ? `Refazer para o ${DESTINOS[destino].nome}` : "Refinar"}
         </button>
       </div>
       {erro && <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{erro}</p>}

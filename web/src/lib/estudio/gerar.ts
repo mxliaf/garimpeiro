@@ -4,12 +4,13 @@ import { gemini, MODELO_GEMINI, MODELO_RAPIDO } from "@/lib/gemini";
 import {
   ESQUEMA_RESULTADO,
   FECHO_PROMPT,
-  LIMITE_PROMPT,
+  DESTINOS,
   PALAVRAS_PROIBIDAS,
   INSTRUCOES_SISTEMA,
   conferirResultado,
   montarPedido,
   type DadosProduto,
+  type Destino,
   type EstiloVisual,
   type PacoteAnterior,
   type ResultadoEstudio,
@@ -96,10 +97,11 @@ async function chamarUmaVez(modelo: string, partes: Part[], prazoMs: number) {
 }
 
 /** Encurta ou limpa só o texto do prompt (mais certeiro que pedir o pacote inteiro de novo). */
-async function ajustarPrompts(r: ResultadoEstudio): Promise<ResultadoEstudio> {
+async function ajustarPrompts(r: ResultadoEstudio, destino: Destino): Promise<ResultadoEstudio> {
+  const limite = DESTINOS[destino].limite;
   const prompts = await Promise.all(
     r.prompts_video.map(async (p) => {
-      const problemas = conferirResultado({ ...r, prompts_video: [p], fala: "" }).filter((x) => x.startsWith("O prompt"));
+      const problemas = conferirResultado({ ...r, prompts_video: [p], fala: "" }, destino).filter((x) => x.startsWith("O prompt"));
       if (!problemas.length) return p;
       for (let tentativa = 0; tentativa < 2; tentativa++) {
         try {
@@ -112,13 +114,16 @@ async function ajustarPrompts(r: ResultadoEstudio): Promise<ResultadoEstudio> {
                   {
                     text: [
                       "Reescreva este prompt de vídeo em inglês corrigindo os problemas abaixo. Devolva SÓ o prompt, sem aspas extras nem comentários.",
-                      `- Máximo ${LIMITE_PROMPT - 40} caracteres contando espaços: corte adjetivos e junte os trechos de tempo; mantenha a ordem das ações.`,
+                      destino === "google_flow"
+                        ? "- Tamanho entre 1.600 e 2.700 caracteres contando espaços. Se estiver curto, detalhe com base no storyboard abaixo: produto (cor, material, acabamento), cenário, luz, câmera (lente, altura, um único movimento contínuo), cada quadro com seu tempo e ação, e o som ambiente. Se estiver longo, corte adjetivos."
+                        : `- Máximo ${limite - Math.round(limite * 0.05)} caracteres contando espaços: corte adjetivos e junte os trechos de tempo; mantenha a ordem das ações.`,
                       "- Mantenha IGUAIS: a primeira frase de trava, a narração entre aspas (em português) e a frase final.",
                       `- Nunca use: ${PALAVRAS_PROIBIDAS.filter((w) => /^[a-z -]+$/.test(w)).join(", ")}. Troque por mãos, produto ou cenário.`,
                       `- Termine EXATAMENTE com: ${FECHO_PROMPT}`,
                       "Problemas:",
                       ...problemas.map((x) => `- ${x}`),
                       "",
+                      destino === "google_flow" ? `STORYBOARD (para tirar detalhes):\n${JSON.stringify(r.storyboard)}\n\nPROMPT:` : "",
                       p.prompt,
                     ].join("\n"),
                   },
@@ -129,7 +134,7 @@ async function ajustarPrompts(r: ResultadoEstudio): Promise<ResultadoEstudio> {
           });
           const novo = (resposta.text ?? "").trim().replace(/^```\w*\s*|\s*```$/g, "");
           const candidato = { ...p, prompt: novo.endsWith(FECHO_PROMPT) ? novo : `${novo.replace(/\s+$/, "")} ${FECHO_PROMPT}` };
-          const restantes = conferirResultado({ ...r, prompts_video: [candidato], fala: "" }).filter((x) => x.startsWith("O prompt"));
+          const restantes = conferirResultado({ ...r, prompts_video: [candidato], fala: "" }, destino).filter((x) => x.startsWith("O prompt"));
           if (restantes.length === 0) return candidato;
         } catch {
           /* tenta de novo ou fica o original com aviso */
@@ -153,13 +158,14 @@ export async function gerarPacote(opcoes: {
   imagemUrl?: string | null;
   tipo: TipoVideo;
   estilo: EstiloVisual;
+  destino: Destino;
   modo: Modo;
   observacao?: string;
   anterior?: PacoteAnterior;
 }): Promise<PacoteGerado> {
   let modelo = opcoes.modo === "rapido" ? MODELO_RAPIDO : MODELO_GEMINI;
   const foto = await fotoDoProduto(opcoes.imagemUrl);
-  const partes: Part[] = [{ text: montarPedido(opcoes.produto, opcoes.tipo, opcoes.estilo, opcoes.observacao, opcoes.anterior) }];
+  const partes: Part[] = [{ text: montarPedido(opcoes.produto, opcoes.tipo, opcoes.estilo, opcoes.destino, opcoes.observacao, opcoes.anterior) }];
   if (foto) partes.unshift(foto);
 
   const avisosExtras: string[] = [];
@@ -173,8 +179,8 @@ export async function gerarPacote(opcoes: {
     avisosExtras.push("O modo Caprichado estava lotado no Gemini agora, então este pacote saiu no modo Rápido.");
     resultado = await chamar(modelo, partes, 60_000);
   }
-  resultado = await ajustarPrompts(resultado);
-  let problemas = conferirResultado(resultado);
+  resultado = await ajustarPrompts(resultado, opcoes.destino);
+  let problemas = conferirResultado(resultado, opcoes.destino);
 
   if (problemas.length) {
     try {
@@ -193,7 +199,7 @@ export async function gerarPacote(opcoes: {
         ],
         60_000,
       );
-      const restantes = conferirResultado(corrigido);
+      const restantes = conferirResultado(corrigido, opcoes.destino);
       if (restantes.length < problemas.length) {
         resultado = corrigido;
         problemas = restantes;

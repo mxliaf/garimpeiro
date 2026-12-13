@@ -106,6 +106,27 @@ export const PALAVRAS_PROIBIDAS = [
 ];
 
 export const LIMITE_PROMPT = 900;
+
+/** Onde a usuária vai gerar o vídeo: muda o tamanho e o nível de detalhe dos prompts. */
+export const DESTINOS = {
+  youtube_create: {
+    nome: "YouTube Create",
+    resumo: "Prompt enxuto, até 900 caracteres",
+    limite: LIMITE_PROMPT,
+    guia: "YouTube Create: cada prompt tem NO MÁXIMO 900 caracteres (o app corta o resto).",
+  },
+  google_flow: {
+    nome: "Google Flow",
+    resumo: "Prompt longo, detalhado quadro a quadro",
+    limite: 3000,
+    guia: "Google Flow: prompt longo e detalhado, de 1.500 a 2.800 caracteres (máximo 3.000).",
+  },
+} as const;
+
+export const MINIMO_FLOW = 1500;
+export type Destino = keyof typeof DESTINOS;
+export const LISTA_DESTINOS = Object.keys(DESTINOS) as Destino[];
+export const limiteDoDestino = (d?: string) => DESTINOS[d as Destino]?.limite ?? LIMITE_PROMPT;
 export const LIMITE_FALA = 24;
 export const FECHO_PROMPT =
   "No on-screen text, no captions, no logos. No music. Do not alter the product's characteristics.";
@@ -152,10 +173,10 @@ STORYBOARD (primeiro você planeja, depois escreve os prompts a partir dele)
 
 PROMPTS DE VÍDEO (em inglês, escritos A PARTIR do storyboard)
 - Um prompt por clipe: 1 prompt para 12 a 15 s; 2 prompts para 20 s (um por clipe de 10 s, cada um funcionando sozinho).
-- Cada prompt tem NO MÁXIMO 900 caracteres contando espaços. Mire em 750 a 880.
-- O prompt é um RESUMO filmável do storyboard, não uma cópia: agrupe os 6 quadros em 3 ou 4 trechos de tempo, cada trecho com no máximo 12 palavras.
-- Faça a conta: a trava, a narração e a frase final já ocupam uns 520 caracteres. Sobram uns 350 para o produto, o estilo e os trechos. Corte adjetivos antes de passar de 900.
-- Ordem: (1) trava: "9:16 vertical video, photorealistic. The <product> is EXACTLY the one in the reference image: same shape, proportions, size, color, material and details; do not redesign, add or remove anything. The image prevails over the text." (2) o produto numa frase densa: cor com o que ela NÃO é, contagens em MAIÚSCULAS ("EXACTLY 3 compartments"), material visível. (3) estilo, cenário e luz do storyboard numa frase curta. (4) a tomada seguindo os quadros em ordem, com tempos curtos ("0-3s: ...; 3-7s: ...; 7-12s: ...; 12-15s: ..."), com UM movimento de câmera contínuo. (5) a narração: Off-screen narration, Brazilian female voice, upbeat and natural, calm pace, every word fully spoken, ending before the last second: "<fala em português>". (6) termina EXATAMENTE com: "${FECHO_PROMPT}"
+- O tamanho e o detalhe dependem do DESTINO DOS PROMPTS informado no pedido:
+  • YouTube Create: NO MÁXIMO 900 caracteres contando espaços (mire em 750 a 880). O prompt é um RESUMO filmável do storyboard: agrupe os 6 quadros em 3 ou 4 trechos de tempo, cada um com no máximo 12 palavras. A trava, a narração e a frase final já ocupam uns 520 caracteres; sobram uns 350 para o produto, o estilo e os trechos. Corte adjetivos antes de passar de 900.
+  • Google Flow: de 1.500 a 2.800 caracteres (nunca mais de 3.000). Aqui detalhe tudo: o produto com cor, material, acabamento, contagens e proporção; o cenário com superfície, objetos de apoio e fundo; a luz (direção, temperatura, sombras); a câmera (lente aproximada, altura, ângulo, velocidade do movimento); os 6 quadros um a um, cada um com o seu tempo, a ação exata das mãos e do produto e o que muda no enquadramento; o som (ambiente e efeitos do produto, sem música); a narração; e o que NÃO pode acontecer (o produto mudar de forma ou cor, aparecer texto, cortes). Ainda é UMA tomada contínua, com UM único movimento de câmera do começo ao fim (descreva como ele evolui, sem trocar de movimento a cada trecho).
+- Ordem (nos dois destinos): (1) trava: "9:16 vertical video, photorealistic. The <product> is EXACTLY the one in the reference image: same shape, proportions, size, color, material and details; do not redesign, add or remove anything. The image prevails over the text." (2) o produto numa frase densa: cor com o que ela NÃO é, contagens em MAIÚSCULAS ("EXACTLY 3 compartments"), material visível. (3) estilo, cenário e luz do storyboard numa frase curta. (4) a tomada seguindo os quadros em ordem, com tempos ("0-3s: ...; 3-7s: ..."), com UM movimento de câmera contínuo (no Flow, um trecho por quadro, com detalhes). (5) a narração: Off-screen narration, Brazilian female voice, upbeat and natural, calm pace, every word fully spoken, ending before the last second: "<fala em português>". (6) termina EXATAMENTE com: "${FECHO_PROMPT}"
 - Títulos, storyboard, fala e legenda em português com acentuação correta (crianças, não "criancas"); só as hashtags ficam sem acento.
 - A fala tem de 14 a 24 palavras (cabe em 12 a 15 s sem a voz cortar), palavras fáceis de pronunciar, sem números com unidade, sem siglas e sem estrangeirismos. No vídeo de 20 s, cada clipe tem a sua fala de até 18 palavras.
 - VOCABULÁRIO PROIBIDO nos prompts em inglês (o gerador recusa, mesmo em frase negativa): corpo e partes do corpo (body, skin, legs, feet, waist, hips, chin, neck, shoulders, arms, chest), nude (use "light beige"), tight, bare, sensual, transparent (use "clear"), close-up de rosto. Pessoa só como "a model", descrita de forma neutra. Mãos podem.
@@ -189,6 +210,7 @@ export function montarPedido(
   p: DadosProduto,
   tipo: TipoVideo,
   estilo: EstiloVisual,
+  destino: Destino,
   observacao?: string,
   anterior?: PacoteAnterior,
 ): string {
@@ -198,6 +220,7 @@ export function montarPedido(
     `TIPO DE VÍDEO: ${t.nome} — ${t.guia}`,
     `ROTEIRO DO TIPO (os 6 quadros): ${t.roteiro}`,
     `ESTILO VISUAL: ${e.nome} — ${e.guia}`,
+    `DESTINO DOS PROMPTS: ${DESTINOS[destino].guia}`,
     "",
     "PRODUTO (dados do anúncio; a foto anexada, se houver, é a referência visual):",
     `- Nome: ${p.titulo}`,
@@ -247,7 +270,7 @@ const promptVideo = {
   properties: {
     clipe: { type: "integer" },
     duracao: { type: "string", description: "Ex.: '12 a 15 s' ou '10 s'" },
-    prompt: { type: "string", description: "Prompt em inglês, no máximo 900 caracteres, feito a partir dos quadros" },
+    prompt: { type: "string", description: "Prompt em inglês feito a partir dos quadros, no tamanho pedido para o destino" },
     conferir: { type: "array", items: { type: "string" }, description: "3 a 5 itens para conferir no vídeo gerado, em português" },
   },
   required: ["clipe", "duracao", "prompt", "conferir"],
@@ -347,7 +370,8 @@ function falaDoPrompt(prompt: string): string | null {
 }
 
 /** Confere as regras que dá para medir. Devolve a lista de problemas (vazia = tudo certo). */
-export function conferirResultado(r: ResultadoEstudio): string[] {
+export function conferirResultado(r: ResultadoEstudio, destino: Destino = "youtube_create"): string[] {
+  const limite = DESTINOS[destino].limite;
   const problemas: string[] = [];
   const proibidas = (texto: string) => {
     const minusculo = texto.toLowerCase();
@@ -356,7 +380,10 @@ export function conferirResultado(r: ResultadoEstudio): string[] {
   const varios = r.prompts_video.length > 1;
   r.prompts_video.forEach((p, i) => {
     const n = varios ? ` do clipe ${i + 1}` : "";
-    if (p.prompt.length > LIMITE_PROMPT) problemas.push(`O prompt${n} tem ${p.prompt.length} caracteres (máximo ${LIMITE_PROMPT}).`);
+    if (p.prompt.length > limite) problemas.push(`O prompt${n} tem ${p.prompt.length} caracteres (máximo ${limite}).`);
+    if (destino === "google_flow" && p.prompt.length < MINIMO_FLOW) {
+      problemas.push(`O prompt${n} está curto para o Google Flow (${p.prompt.length} caracteres; o certo é de 1.500 a 2.800).`);
+    }
     const achadas = proibidas(p.prompt);
     if (achadas.length) problemas.push(`O prompt${n} usa palavras proibidas: ${achadas.join(", ")}.`);
     if (!p.prompt.trim().endsWith(FECHO_PROMPT)) problemas.push(`O prompt${n} não termina com a frase obrigatória.`);

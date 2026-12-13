@@ -3,9 +3,12 @@
 import { z } from "zod";
 import { gerarPacote, type Modo } from "@/lib/estudio/gerar";
 import {
+  DESTINOS,
+  LISTA_DESTINOS,
   LISTA_ESTILOS,
   LISTA_TIPOS,
   type DadosProduto,
+  type Destino,
   type EstiloVisual,
   type ResultadoEstudio,
   type TipoVideo,
@@ -16,6 +19,7 @@ type Extras = {
   avisos?: string[];
   usou_foto?: boolean;
   estilo?: EstiloVisual;
+  destino?: Destino;
   versao?: number;
   refinado_de?: string;
   pedido_ajuste?: string;
@@ -88,6 +92,7 @@ const Pedido = z.object({
   viralSlug: z.string().regex(/^[a-z0-9-]{1,120}$/).optional(),
   tipo: z.enum(LISTA_TIPOS as [string, ...string[]]),
   estilo: z.enum(LISTA_ESTILOS as [string, ...string[]]),
+  destino: z.enum(LISTA_DESTINOS as [string, ...string[]]),
   modo: z.enum(["caprichado", "rapido"]),
   observacao: z.string().trim().max(500).optional(),
 });
@@ -95,7 +100,7 @@ const Pedido = z.object({
 export async function gerarConteudo(entrada: z.input<typeof Pedido>): Promise<RespostaGerar> {
   const lido = Pedido.safeParse(entrada);
   if (!lido.success) return { ok: false, erro: "Pedido inválido." };
-  const { produtoId, viralSlug, tipo, estilo, modo, observacao } = lido.data;
+  const { produtoId, viralSlug, tipo, estilo, destino, modo, observacao } = lido.data;
   if (!produtoId === !viralSlug) return { ok: false, erro: "Pedido inválido." };
 
   const supabase = await exigirSessao();
@@ -110,18 +115,20 @@ export async function gerarConteudo(entrada: z.input<typeof Pedido>): Promise<Re
       imagemUrl: produto.imagem_url,
       tipo: tipo as TipoVideo,
       estilo: estilo as EstiloVisual,
+      destino: destino as Destino,
       modo,
       observacao: observacao || undefined,
     });
   } catch (erro) {
     return { ok: false, erro: mensagemDeErro(erro) };
   }
-  return salvar(supabase, { produtoId, viralSlug }, tipo, pacote, { estilo: estilo as EstiloVisual, versao: 1 });
+  return salvar(supabase, { produtoId, viralSlug }, tipo, pacote, { estilo: estilo as EstiloVisual, destino: destino as Destino, versao: 1 });
 }
 
 const Ajuste = z.object({
   conteudoId: z.uuid(),
-  pedido: z.string().trim().min(3).max(1000),
+  pedido: z.string().trim().max(1000),
+  destino: z.enum(LISTA_DESTINOS as [string, ...string[]]),
   modo: z.enum(["caprichado", "rapido"]),
 });
 
@@ -129,7 +136,8 @@ const Ajuste = z.object({
 export async function refinarConteudo(entrada: z.input<typeof Ajuste>): Promise<RespostaGerar> {
   const lido = Ajuste.safeParse(entrada);
   if (!lido.success) return { ok: false, erro: "Escreva o que você quer mudar." };
-  const { conteudoId, pedido, modo } = lido.data;
+  const { conteudoId, modo } = lido.data;
+  const destino = lido.data.destino as Destino;
 
   const supabase = await exigirSessao();
   if (!supabase) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
@@ -146,16 +154,25 @@ export async function refinarConteudo(entrada: z.input<typeof Ajuste>): Promise<
   const produto = await carregarProduto(supabase, alvo);
   if (!produto) return { ok: false, erro: "Produto não encontrado." };
   const estilo = (LISTA_ESTILOS.includes(anterior.estilo as EstiloVisual) ? anterior.estilo : "ugc_caseiro") as EstiloVisual;
+  const destinoAnterior = anterior.destino ?? "youtube_create";
+  // só trocar o destino (ex.: levar para o Flow) já é um ajuste válido, mesmo sem texto
+  const pedido =
+    lido.data.pedido ||
+    (destino !== destinoAnterior
+      ? `Mantenha o storyboard e refaça os prompts de vídeo para o ${DESTINOS[destino].nome}, no tamanho e no nível de detalhe desse destino.`
+      : "");
+  if (pedido.length < 3) return { ok: false, erro: "Escreva o que você quer mudar." };
   const tipo = (LISTA_TIPOS.includes(base.tipo_video as TipoVideo) ? base.tipo_video : "review") as TipoVideo;
 
   let pacote;
   try {
-    pacote = await gerarPacote({ produto, imagemUrl: produto.imagem_url, tipo, estilo, modo, anterior: { resultado: anterior, pedido } });
+    pacote = await gerarPacote({ produto, imagemUrl: produto.imagem_url, tipo, estilo, destino, modo, anterior: { resultado: anterior, pedido } });
   } catch (erro) {
     return { ok: false, erro: mensagemDeErro(erro) };
   }
   return salvar(supabase, alvo, tipo, pacote, {
     estilo,
+    destino,
     versao: (anterior.versao ?? 1) + 1,
     refinado_de: base.id,
     pedido_ajuste: pedido,
