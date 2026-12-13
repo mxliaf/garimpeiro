@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Garimpeiro</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header>
+    <img src="icones/32.png" alt="" width="28" height="28" />
+    <strong>Garimpeiro</strong>
+    <button id="abrir-config" class="link" type="button" hidden>Configurar</button>
+  </header>
+
+  <section id="tela-captura" hidden>
+    <p id="pagina" class="pagina"></p>
+    <button id="capturar" type="button">Capturar este produto</button>
+    <div id="status" role="status" aria-live="polite"></div>
+  </section>
+
+  <form id="tela-config" hidden>
+    <label>Endereço do app
+      <input id="app-url" type="url" placeholder="https://seu-app.vercel.app" required />
+    </label>
+    <label>Token de captura
+      <input id="token" type="password" autocomplete="off" minlength="32" required />
+    </label>
+    <p class="dica">O token é o CAPTURE_SECRET_TOKEN do app. Ele fica guardado só neste navegador.</p>
+    <button type="submit">Salvar</button>
+    <div id="status-config" role="status" aria-live="polite"></div>
+  </form>
+
+  <script src="captura.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

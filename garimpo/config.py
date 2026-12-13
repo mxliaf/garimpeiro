@@ -12,6 +12,8 @@ PASTA_DADOS = RAIZ / "data"
 CAMINHO_BANCO = PASTA_DADOS / "garimpo.db"
 
 load_dotenv(RAIZ / ".env")
+# As chaves do Supabase ficam no arquivo do app web; os coletores leem de lá (sem copiar segredos).
+load_dotenv(RAIZ / "web" / ".env.local")
 
 
 def _segredo_streamlit(nome: str) -> str | None:
@@ -34,6 +36,14 @@ def chave(nome: str) -> str | None:
 def database_url() -> str | None:
     """Endereço do banco Postgres (Neon). Vazio = usa SQLite local."""
     return chave("DATABASE_URL")
+
+
+def supabase_url() -> str | None:
+    return chave("SUPABASE_URL") or chave("NEXT_PUBLIC_SUPABASE_URL")
+
+
+def supabase_chave_secreta() -> str | None:
+    return chave("SUPABASE_SECRET_KEY")
 
 
 def youtube_api_key() -> str | None:

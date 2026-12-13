@@ -1,0 +1,18 @@
+* { box-sizing: border-box; }
+body { width: 320px; margin: 0; padding: 14px; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #18181b; background: #fff; }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+header strong { font-size: 15px; flex: 1; }
+label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+input { display: block; width: 100%; margin-top: 4px; padding: 9px 11px; border: 1px solid #d4d4d8; border-radius: 10px; font: inherit; font-weight: 400; }
+input:focus { outline: none; border-color: #059669; box-shadow: 0 0 0 3px rgb(5 150 105 / .2); }
+button { width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: #059669; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+button:hover { background: #047857; }
+button:disabled { opacity: .6; cursor: wait; }
+button.link { width: auto; padding: 2px 4px; background: none; color: #059669; font-weight: 500; }
+button.link:hover { text-decoration: underline; }
+.pagina { margin: 0 0 10px; padding: 8px 10px; border-radius: 10px; background: #f4f4f5; font-size: 12px; color: #52525b; word-break: break-word; }
+.dica { margin: -4px 0 12px; font-size: 12px; color: #71717a; }
+#status, #status-config { margin-top: 10px; font-size: 13px; }
+.ok { color: #047857; font-weight: 600; }
+.erro { color: #b91c1c; }
+.ok a, .erro a { color: inherit; }

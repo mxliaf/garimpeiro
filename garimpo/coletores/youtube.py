@@ -13,6 +13,7 @@ A busca direta por "mais vistos" do YouTube não traz os virais de verdade
 trazem vídeos com centenas de milhares e milhões de views.
 
 Cota grátis: 10.000 unidades por dia.
+Grava no Supabase pela API (garimpo/nuvem.py).
 """
 
 from __future__ import annotations
@@ -23,7 +24,8 @@ from typing import Any, Callable, Iterable
 
 import requests
 
-from .. import config, db
+from .. import config, nuvem
+from ..db import agora
 from ..palavras_chave import PALAVRAS_CHAVE_GRINGA
 
 API = "https://www.googleapis.com/youtube/v3"
@@ -94,7 +96,6 @@ def descobrir_canais(
     inscritos_minimos: int = INSCRITOS_MINIMOS,
 ) -> dict[str, Any]:
     """Busca as palavras-chave e guarda os canais de produtos com bastante inscrito."""
-    db.criar_tabelas()
     palavras = palavras or PALAVRAS_CHAVE_GRINGA
     candidatos: dict[str, str] = {}  # canal_id -> palavra-chave que o revelou
     erros: dict[str, str] = {}
@@ -136,8 +137,21 @@ def descobrir_canais(
                     "playlist_envios": c.get("contentDetails", {}).get("relatedPlaylists", {}).get("uploads"),
                 }
             )
-    db.salvar_canais(canais)
+    _salvar_canais(canais)
     return {"candidatos": len(candidatos), "canais_guardados": len(canais), "erros": erros}
+
+
+def _salvar_canais(canais: list[dict[str, Any]]) -> None:
+    """Grava canais novos e atualiza os números dos antigos, sem mexer em 'ativo' nem em 'descoberto_em'."""
+    if not canais:
+        return
+    existentes = {c["canal_id"] for c in nuvem.selecionar("canais", {"select": "canal_id"})}
+    novos = [{**c, "plataforma": "youtube", "descoberto_em": agora()} for c in canais if c["canal_id"] not in existentes]
+    antigos = [c for c in canais if c["canal_id"] in existentes]
+    if novos:
+        nuvem.inserir_ou_atualizar("canais", novos, "canal_id")
+    if antigos:
+        nuvem.inserir_ou_atualizar("canais", antigos, "canal_id")
 
 
 # ---------- etapa 2: acompanhar canais ----------
@@ -165,10 +179,14 @@ def acompanhar_canais(
     Busca 8 canais ao mesmo tempo; a gravação no banco fica na linha principal.
     `ao_progredir(feitos, total)` serve para mostrar uma barra de progresso.
     """
-    db.criar_tabelas()
-    canais = db.consultar(
-        "SELECT canal_id, titulo, palavra_chave, playlist_envios FROM canais "
-        "WHERE ativo = 1 AND playlist_envios IS NOT NULL ORDER BY inscritos DESC"
+    canais = nuvem.selecionar(
+        "canais",
+        {
+            "select": "canal_id,titulo,palavra_chave,playlist_envios",
+            "ativo": "eq.1",
+            "playlist_envios": "not.is.null",
+            "order": "inscritos.desc.nullslast",
+        },
     )
     if limite_canais:
         canais = canais[:limite_canais]
@@ -189,20 +207,22 @@ def acompanhar_canais(
                     break
             else:
                 if videos:
-                    gravados += db.salvar_videos(videos)
-                verificados.append({"agora": db.agora(), "id": canal["canal_id"]})
+                    momento = agora()
+                    gravados += nuvem.inserir_ou_atualizar(
+                        "videos", [{**v, "coletado_em": momento} for v in videos], "plataforma,video_id"
+                    )
+                verificados.append(canal["canal_id"])
             if ao_progredir:
                 ao_progredir(feitos, len(canais))
-    if verificados:
-        db.executar("UPDATE canais SET verificado_em = :agora WHERE canal_id = :id", verificados)
+    for i in range(0, len(verificados), 100):
+        nuvem.atualizar("canais", {"canal_id": nuvem.lista_in(verificados[i : i + 100])}, {"verificado_em": agora()})
     return {"canais": len(canais), "videos_gravados": gravados, "erros": erros}
 
 
 def coletar(palavras: list[str] | None = None, dias: int = 30) -> dict[str, Any]:
     """Atalho: descobre canais (se ainda não houver nenhum) e acompanha todos."""
-    db.criar_tabelas()
     resultado: dict[str, Any] = {}
-    if not db.consultar("SELECT 1 AS x FROM canais LIMIT 1"):
+    if not nuvem.selecionar("canais", {"select": "canal_id"}, limite=1):
         resultado["descoberta"] = descobrir_canais(palavras, dias=dias)
     resultado["acompanhamento"] = acompanhar_canais(dias=dias)
     return resultado

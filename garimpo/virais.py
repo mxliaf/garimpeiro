@@ -34,7 +34,7 @@ from typing import Any
 
 import requests
 
-from . import config, db, nichos
+from . import config, db, nichos, nuvem
 
 PASTA = config.PASTA_DADOS / "garimpar"
 PASTA_CAPAS = PASTA / "capas"
@@ -64,20 +64,24 @@ def _baixar_capa(video_id: str, url: str | None) -> str | None:
 
 
 def exportar(min_views: int = 100_000, limite: int = 60) -> Path:
-    """Exporta os vídeos mais vistos ainda sem produto identificado."""
-    db.criar_tabelas()
+    """Exporta os vídeos mais vistos ainda sem produto identificado (lê do Supabase)."""
     PASTA_CAPAS.mkdir(parents=True, exist_ok=True)
-    videos = db.consultar(
-        """
-        SELECT v.video_id, v.url, v.titulo, v.descricao, v.canal, c.pais, v.visualizacoes, v.miniatura
-        FROM videos v LEFT JOIN canais c ON c.canal_id = v.canal_id
-        WHERE v.produto_palpite IS NULL AND v.visualizacoes >= :min_views
-          AND COALESCE(c.ativo, 1) = 1
-        ORDER BY v.visualizacoes DESC
-        LIMIT :limite
-        """,
-        {"min_views": min_views, "limite": limite},
+    inativos = {c["canal_id"] for c in nuvem.selecionar("canais", {"select": "canal_id", "ativo": "eq.0"})}
+    candidatos = nuvem.selecionar(
+        "videos",
+        {
+            "select": "video_id,url,titulo,descricao,canal,canal_id,visualizacoes,miniatura",
+            "produto_palpite": "is.null",
+            "visualizacoes": f"gte.{min_views}",
+            "order": "visualizacoes.desc",
+        },
+        limite=limite + len(inativos) * 5,
     )
+    videos = [v for v in candidatos if v["canal_id"] not in inativos][:limite]
+    paises = {
+        c["canal_id"]: c["pais"]
+        for c in nuvem.selecionar("canais", {"select": "canal_id,pais"})
+    }
     pendentes = []
     for v in videos:
         pendentes.append(
@@ -87,12 +91,12 @@ def exportar(min_views: int = 100_000, limite: int = 60) -> Path:
                 "titulo": v["titulo"],
                 "descricao": (v["descricao"] or "")[:600],
                 "canal": v["canal"],
-                "pais": v["pais"],
+                "pais": paises.get(v["canal_id"]),
                 "visualizacoes": v["visualizacoes"],
                 "capa": _baixar_capa(v["video_id"], v["miniatura"]),
             }
         )
-    existentes = db.consultar("SELECT slug, nome, nome_en FROM virais ORDER BY slug")
+    existentes = nuvem.selecionar("virais", {"select": "slug,nome,nome_en", "order": "slug"})
     saida = PASTA / "pendentes.json"
     saida.write_text(
         json.dumps({"produtos_ja_conhecidos": existentes, "videos": pendentes}, ensure_ascii=False, indent=2)
@@ -101,8 +105,7 @@ def exportar(min_views: int = 100_000, limite: int = 60) -> Path:
 
 
 def importar(caminho: str | Path) -> dict[str, int]:
-    """Grava os produtos identificados e liga cada vídeo ao seu produto."""
-    db.criar_tabelas()
+    """Grava os produtos identificados e liga cada vídeo ao seu produto (no Supabase)."""
     dados: dict[str, Any] = json.loads(Path(caminho).read_text())
 
     produtos = []
@@ -118,52 +121,47 @@ def importar(caminho: str | Path) -> dict[str, int]:
                 "nicho": p.get("nicho") if p.get("nicho") in nichos.todos() else nichos.classificar(nome),
                 "termos_busca": " | ".join(p.get("termos_busca") or []) or None,
                 "descricao": p.get("descricao"),
-                "agora": db.agora(),
             }
         )
-    if produtos:
-        db.executar(
-            """
-            INSERT INTO virais (slug, nome, nome_en, nicho, termos_busca, descricao, criado_em)
-            VALUES (:slug, :nome, :nome_en, :nicho, :termos_busca, :descricao, :agora)
-            ON CONFLICT (slug) DO UPDATE SET
-                nome = excluded.nome,
-                nome_en = COALESCE(excluded.nome_en, virais.nome_en),
-                nicho = COALESCE(excluded.nicho, virais.nicho),
-                termos_busca = COALESCE(excluded.termos_busca, virais.termos_busca),
-                descricao = COALESCE(excluded.descricao, virais.descricao)
-            """,
-            produtos,
-        )
+    conhecidos = {r["slug"] for r in nuvem.selecionar("virais", {"select": "slug"})}
+    for produto in produtos:
+        # Só manda os campos preenchidos: assim um campo vazio não apaga o que já estava salvo.
+        linha = {k: v for k, v in produto.items() if v is not None}
+        if produto["slug"] not in conhecidos:
+            linha["criado_em"] = db.agora()
+        nuvem.inserir_ou_atualizar("virais", [linha], "slug")
+        conhecidos.add(produto["slug"])
 
-    conhecidos = {r["slug"] for r in db.consultar("SELECT slug FROM virais")}
-    ligacoes = []
+    por_alvo: dict[str, list[str]] = {}
     for video_id, valor in (dados.get("videos") or {}).items():
         alvo = SEM_PRODUTO if valor in (None, "", SEM_PRODUTO) else slug(valor)
         if alvo != SEM_PRODUTO and alvo not in conhecidos:
             continue  # produto não declarado em "produtos"; ignora para não criar ligação quebrada
-        ligacoes.append({"video_id": video_id, "alvo": alvo})
-    if ligacoes:
-        db.executar("UPDATE videos SET produto_palpite = :alvo WHERE video_id = :video_id", ligacoes)
+        por_alvo.setdefault(alvo, []).append(video_id)
+    for alvo, ids in por_alvo.items():
+        for i in range(0, len(ids), 100):
+            nuvem.atualizar("videos", {"video_id": nuvem.lista_in(ids[i : i + 100])}, {"produto_palpite": alvo})
 
     return {
         "produtos": len(produtos),
-        "videos_ligados": sum(1 for l in ligacoes if l["alvo"] != SEM_PRODUTO),
-        "videos_sem_produto": sum(1 for l in ligacoes if l["alvo"] == SEM_PRODUTO),
+        "videos_ligados": sum(len(ids) for alvo, ids in por_alvo.items() if alvo != SEM_PRODUTO),
+        "videos_sem_produto": len(por_alvo.get(SEM_PRODUTO, [])),
     }
 
 
 def desativar_canais(canal_ids: list[str]) -> int:
     """Para de acompanhar canais que não mostram produtos (comida, games, propaganda...)."""
-    if not canal_ids:
-        return 0
-    return db.executar(
-        "UPDATE canais SET ativo = 0 WHERE canal_id = :id", [{"id": c} for c in canal_ids]
-    )
+    total = 0
+    for i in range(0, len(canal_ids), 100):
+        total += nuvem.atualizar("canais", {"canal_id": nuvem.lista_in(canal_ids[i : i + 100])}, {"ativo": 0})
+    return total
 
 
 def ranking(min_views: int = 0, paises: list[str] | None = None) -> list[dict[str, Any]]:
-    """Produtos virais somando os vídeos de cada um."""
+    """Produtos virais somando os vídeos de cada um.
+
+    Só o painel antigo (Streamlit, banco Neon) usa isto; o app novo lê a view virais_ranking do Supabase.
+    """
     filtro_pais = ""
     parametros: dict[str, Any] = {"min_views": min_views}
     if paises:

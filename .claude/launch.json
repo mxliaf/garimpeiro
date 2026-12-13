@@ -4,8 +4,26 @@
     {
       "name": "painel",
       "runtimeExecutable": ".venv/bin/streamlit",
-      "runtimeArgs": ["run", "painel.py", "--server.port", "8501", "--server.headless", "true", "--server.address", "localhost"],
+      "runtimeArgs": [
+        "run",
+        "painel.py",
+        "--server.port",
+        "8501",
+        "--server.headless",
+        "true",
+        "--server.address",
+        "localhost"
+      ],
       "port": 8501
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-lc",
+        "cd web && . ~/.nvm/nvm.sh >/dev/null && exec npx next dev -p 3000"
+      ],
+      "port": 3000
     }
   ]
 }
