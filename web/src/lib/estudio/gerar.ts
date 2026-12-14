@@ -12,7 +12,7 @@ import {
   TRAVA_CURTA,
   conferirResultado,
   encaixarPrompt,
-  garantirCenaProvador,
+  garantirCenaDoTipo,
   garantirFraseDoProduto,
   suavizarTermosDeRoupa,
   montarPedido,
@@ -206,7 +206,7 @@ export async function gerarPacote(opcoes: {
     prompt_storyboard_imagem: suavizarTermosDeRoupa(r.prompt_storyboard_imagem),
     prompts_video: r.prompts_video.map((p) => {
       let texto = suavizarTermosDeRoupa(garantirFraseDoProduto(p.prompt, frase, limite));
-      if (opcoes.tipo === "provador_espelho") texto = garantirCenaProvador(texto);
+      texto = garantirCenaDoTipo(texto, opcoes.tipo);
       return { ...p, prompt: texto.length > limite ? encaixarPrompt(texto, limite) : texto };
     }),
   });

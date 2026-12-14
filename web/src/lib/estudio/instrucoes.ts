@@ -54,6 +54,22 @@ export const TIPOS_VIDEO = {
     roteiro:
       "1) a modelo já vestida de frente para o espelho, celular cobrindo o rosto, o look inteiro no reflexo e a mão livre já no tecido; 2) a mão desliza pela parte de cima, mostrando a textura e o caimento; 3) chega mais perto do espelho para o detalhe (costura, botão, alça, estampa); 4) vira de lado devagar, mostrando o caimento de lado e de costas; 5) a mão mostra a parte de baixo ou o 2º detalhe; 6) volta de frente, ajeita a peça e fecha com o look inteiro.",
   },
+  calcando_close: {
+    nome: "Calçando no close",
+    resumo: "Sentada calçando, câmera na altura do chão",
+    guia:
+      "Para sapato, sandália e salto: câmera parada na altura do chão mostrando só o calçado e a barra da calça. Ela, sentada, calça e fecha a fivela enquanto a fala conta as medidas reais e como ele encaixa e firma no pé; no fim, se levanta para mostrar o calçado em pé. Rosto nunca aparece.",
+    roteiro:
+      "1) sentada na beira do sofá, um pé já calçado e o outro calçado na mão, câmera no chão de frente; 2) as mãos encaixam o calçado e ele entra certinho; 3) os dedos fecham a fivela ou ajustam a tira; 4) a mão mostra o salto ou a meia pata; 5) ela se levanta devagar e o calçado aparece em pé, firme; 6) vira um pouco de lado ou dá um passo, mostrando a altura do salto.",
+  },
+  pov_calcado: {
+    nome: "POV do calçado",
+    resumo: "Ela filma de cima o calçado no pé",
+    guia:
+      "Para sapato, sandália e salto: o ponto de vista é de quem está usando. Sentada de perna cruzada, ela filma de cima o calçado no pé, bem perto da câmera, e o dedo aponta os detalhes (salto, meia pata, tiras, fivela) enquanto a fala conta as medidas reais e como ele abraça e firma no pé; no fim, se levanta e filma de cima o calçado em pé. Rosto nunca aparece.",
+    roteiro:
+      "1) visão de cima: perna cruzada com o calçado perto da câmera, girando devagar; 2) o dedo aponta o salto e a altura dele; 3) o dedo passa pelas tiras e pela fivela; 4) a mão mostra como a frente abraça e encaixa; 5) ela se levanta e filma de cima o calçado em pé; 6) dá um passo devagar, mostrando que ele firma ao andar.",
+  },
 } as const;
 
 /** Estilo visual escolhido na tela: muda cenário, luz, cor, câmera e som do storyboard e dos prompts. */
@@ -108,6 +124,7 @@ export const PALAVRAS_PROIBIDAS = [
   "body", "skin", "legs", "leg", "feet", "foot", "waist", "hips", "chin", "neck", "shoulders", "shoulder",
   "arms", "chest", "breast", "bust", "thigh", "knee", "nude", "naked", "bare", "tight", "sensual", "sexy",
   "cleavage", "see-through", "transparent", "close-up of face", "face close-up",
+  "toes", "barefoot", "ankles", "calves",
   // português
   "corpo", "pele", "pés", "pernas", "cintura", "quadril", "queixo", "pescoço", "ombros", "braços", "peito",
   "busto", "seio", "coxa", "joelho", "nude", "decote", "justo", "colado", "transparente",
@@ -237,7 +254,7 @@ export const CENA_CALCADO = [
   "- O calçado fica LEVANTADO por um suporte de acrílico cristal quase invisível (clear acrylic shoe stand), preso por dentro, com o salto no alto e o bico inclinado para baixo, quase tocando a base, como se flutuasse.",
   "- O suporte fica em cima de um expositor giratório redondo e espelhado (round mirrored rotating turntable), que gira devagar e mostra o calçado por todos os lados; o espelho reflete a sola e o brilho dos detalhes.",
   "- Pode começar com mãos colocando o calçado no suporte e depois soltar; o giro do expositor faz a revelação (a câmera fica quase parada, com um slow push-in leve).",
-  "- No prompt de vídeo (inglês), mesmo no resumido, mantenha esta cena com estas palavras: \"held up at the heel by a clear acrylic stand, toe tilted down as if floating, on a round mirrored turntable slowly rotating, reflections on the mirror\". Nunca mostre pés ou pernas (o filtro recusa); o calçado aparece sozinho.",
+  "- No prompt de vídeo (inglês), mesmo no resumido, mantenha esta cena com estas palavras: \"held up at the heel by a clear acrylic stand, toe tilted down as if floating, on a round mirrored turntable slowly rotating, reflections on the mirror\". Nesta cena o calçado aparece sozinho, sem ninguém usando (os tipos Calçando no close e POV do calçado são os que mostram o calçado no pé).",
 ].join("\n");
 
 /** Roupa de vestir (para a sugestão indicar o provador no espelho). Peça íntima e roupa infantil ficam de fora. */
@@ -264,14 +281,47 @@ export const CENA_PROVADOR = [
   "- Lingerie, biquíni, maiô e roupa infantil: não use modelo (o gerador recusa); mostre a peça num cabide em frente ao espelho, com a mão passando no tecido.",
 ].join("\n");
 
+export const ehTipoCalcadoNoPe = (tipo: TipoVideo) => tipo === "calcando_close" || tipo === "pov_calcado";
+
+export const cenaCalcadoNoPe = (tipo: TipoVideo) =>
+  [
+    "REGRAS DO CALÇADO NO PÉ (neste tipo, valem mais que as regras gerais de mãos e que a ideia do expositor):",
+    "- Aparece a mulher usando o calçado, mas o quadro fica SÓ na parte de baixo: o calçado, o chão e a barra de uma calça jeans comprida (ou de outra calça que contraste com o calçado). Rosto e o resto da pessoa nunca aparecem. Unhas feitas, discretas. O calçado é SEMPRE igual ao anúncio (cor, salto, tiras, fivela, meia pata ou plataforma).",
+    "- Cenário de casa de verdade: tapete de sisal ou bege, sofá claro ao fundo, luz natural quente de janela.",
+    tipo === "calcando_close"
+      ? "- Câmera PARADA no chão, de frente e um pouco de lado (no máximo um push-in bem leve). Clipe 1: sentada na beira do sofá, ela calça e fecha a fivela enquanto a fala apresenta o calçado. Clipe 2: termina de ajustar, se levanta devagar e fica em pé, virando um pouco de lado para mostrar o salto."
+      : "- Câmera na mão dela, olhando de cima para baixo (ponto de vista de quem usa), bem perto do calçado. Clipe 1: sentada de perna cruzada, gira o calçado devagar para a câmera e o dedo aponta salto, meia pata, tiras e fivela enquanto a fala apresenta. Clipe 2: ela se levanta e filma de cima o calçado em pé, dando um passo devagar.",
+    "- Vídeo de 20 s em 2 clipes de 10 s, cada clipe com a sua fala de 12 a 18 palavras, frases inteiras (nunca corte uma frase entre os clipes). Clipe 1: gancho + medidas reais. Clipe 2: como fica no pé (encaixe, firmeza, o fecho) + convite com urgência sutil. Os tempos de cada prompt começam em 0 (0-3s, 3-7s, 7-10s). Descreva a calça, o tapete, o sofá e a luz do MESMO jeito nos 2 prompts, para nada mudar entre os clipes.",
+    `- No prompt em inglês, NUNCA escreva feet, foot, legs, toes, ankles, barefoot nem palavras compostas com elas (wide-leg): o calçado aparece sendo usado sem nomear o corpo (\"worn\", \"puts on\", \"fastens the buckle\", \"stands up\"). As partes do calçado podem (heel, platform, straps, buckle, ankle strap). Logo depois da frase do produto, use estas palavras: \"${CENAS_EN[tipo]!.frase("<calçado>")}\"`,
+    "- FALA (o jeito das vendedoras de calçado, com gancho que prende): abre com o nome do modelo, \"Gente, olha essa sandália!\" ou \"Pra quem ama um salto alto…\" (\"voltou pro estoque\" ou \"sucesso por aqui\" só se o anúncio tiver muitas vendas). Depois as MEDIDAS reais do anúncio ditas por extenso (\"catorze de salto e cinco e meio de meia pata\"), só se estiverem no anúncio, nunca invente. E como fica no pé: encaixe perfeito, abraça o pé, firma no pé, calça super bem, o fecho segura a frente (escolha o que combina com o modelo; conforto só se o anúncio disser). Fecha com urgência sutil: \"Sejam rápidas, porque salto bonito não para no estoque!\", \"Corre pra garantir a sua!\". Diga \"pé\" no singular (nunca \"pés\" nem \"pernas\") e não diga a numeração que você usa.",
+  ].join("\n");
+
 /** A frase que põe a modelo em cena no provador; sem ela o gerador pode mostrar a roupa sozinha. */
 export const fraseProvador = (peca: string) =>
   `Mirror selfie video: a model wearing the ${peca} at a full-length mirror, phone hiding her face; we see her reflection.`;
 
-/** No provador, garante a frase da modelo logo depois da frase do produto (ou da trava). */
-export function garantirCenaProvador(prompt: string): string {
-  if (/\ba model (wearing|in the)\b/i.test(prompt)) return prompt;
-  const peca = prompt.match(/The (.{3,60}?) (?:is|are) EXACTLY/)?.[1] ?? "outfit";
+/** Frases em inglês que põem a pessoa em cena em cada tipo (sem elas o gerador mostra o produto sozinho). */
+const CENAS_EN: Partial<Record<TipoVideo, { tem: RegExp; frase: (nome: string) => string }>> = {
+  provador_espelho: { tem: /\ba model (wearing|in the)\b/i, frase: fraseProvador },
+  calcando_close: {
+    tem: /floor-level close-up[^.]{0,40}\bwoman\b/i,
+    frase: (nome) =>
+      `Static floor-level close-up of a woman in long jeans wearing the ${nome} by a cream sofa; only the ${nome} and jean hems in frame, face never shown.`,
+  },
+  pov_calcado: {
+    tem: /POV shot looking down[^.]{0,60}\bwoman\b/i,
+    frase: (nome) =>
+      `POV shot looking down at the ${nome} worn by a woman in long jeans, close to the camera; only the ${nome} and jean hems in frame, face never shown.`,
+  },
+};
+
+/** Garante a frase da cena do tipo logo depois da frase do produto (ou da trava). */
+export function garantirCenaDoTipo(prompt: string, tipo: TipoVideo): string {
+  const cena = CENAS_EN[tipo];
+  if (!cena || cena.tem.test(prompt)) return prompt;
+  // nome curto ("women's low block-heel sandal" vira "sandal"): a frase aparece duas vezes e o espaço é pouco
+  const completo = prompt.match(/The (.{3,60}?) (?:is|are) EXACTLY/)?.[1];
+  const nome = completo?.split(/\s+/).pop()?.replace(/[^\p{L}-]/gu, "") || (tipo === "provador_espelho" ? "outfit" : "shoes");
   const depoisDe = (re: RegExp) => {
     const i = prompt.search(re);
     if (i < 0) return -1;
@@ -281,7 +331,7 @@ export function garantirCenaProvador(prompt: string): string {
   let onde = depoisDe(/\bProduct:/);
   if (onde < 0) onde = depoisDe(/(change nothing\.|The image prevails over the text\.)/);
   if (onde < 0) return prompt;
-  return `${prompt.slice(0, onde)} ${fraseProvador(peca)} ${prompt.slice(onde).trim()}`.replace(/\s+/g, " ");
+  return `${prompt.slice(0, onde)} ${cena.frase(nome)} ${prompt.slice(onde).trim()}`.replace(/\s+/g, " ");
 }
 
 /** Termos de roupa que carregam parte do corpo dentro da palavra: troca por equivalentes sem ela. */
@@ -295,7 +345,9 @@ export function suavizarTermosDeRoupa(texto: string): string {
     .replace(/\bone[- ]shoulder\b/gi, "asymmetric")
     .replace(/\bshoulder[- ]straps?\b/gi, "straps")
     .replace(/\bbodycon\b/gi, "fitted")
-    .replace(/\bskin[- ]tight\b/gi, "fitted");
+    .replace(/\bskin[- ]tight\b/gi, "fitted")
+    .replace(/\bwide[- ]leg(ged)?\b/gi, "wide")
+    .replace(/\bbare[- ]?foot(ed)?\b/gi, "");
 }
 
 export function montarPedido(
@@ -337,7 +389,13 @@ export function montarPedido(
           "FIDELIDADE: no storyboard e nos prompts, o produto tem EXATAMENTE as cores, o formato, as peças, as contagens e os detalhes da ficha e da primeira foto. Não acrescente estampas, logos, acessórios, peças ou cores que não aparecem; não troque a cor por uma variação. Nas ações, mostre os detalhes da ficha (ex.: a fivela, a textura do tecido) em vez de qualidades genéricas.",
         ]
       : []),
-    tipo === "provador_espelho" ? `\n${CENA_PROVADOR}` : ehCalcado(p) ? `\n${CENA_CALCADO}` : null,
+    tipo === "provador_espelho"
+      ? `\n${CENA_PROVADOR}`
+      : ehTipoCalcadoNoPe(tipo)
+        ? `\n${cenaCalcadoNoPe(tipo)}`
+        : ehCalcado(p)
+          ? `\n${CENA_CALCADO}`
+          : null,
     visual?.referencias
       ? `\nIMAGENS DE REFERÊNCIA DA USUÁRIA (${visual.referencias}, marcadas como "Referência da usuária"): copie delas a ideia de cena, pose, suporte, enquadramento, cenário ou luz, conforme o pedido. Elas NÃO são o produto: o produto continua EXATAMENTE o das fotos do anúncio e da ficha (nunca copie cor, formato ou detalhes do objeto que aparece na referência). Descreva a ideia em palavras nos prompts; o gerador de vídeo não vai receber essas imagens.`
       : null,
@@ -395,7 +453,11 @@ export const ESQUEMA_RESULTADO = {
     titulo: { type: "string", description: "Nome curto da ideia, em português" },
     conceito: { type: "string", description: "A ideia do vídeo em 1 ou 2 frases" },
     texto_tela: { type: "string", description: "Gancho de 2 a 5 palavras para pôr no topo do vídeo no editor" },
-    fala: { type: "string", description: "Narração completa de 14 a 24 palavras: gancho de achado + produto + convite sutil" },
+    fala: {
+      type: "string",
+      description:
+        "Narração completa: gancho de achado + produto + convite sutil. De 14 a 24 palavras no vídeo de uma tomada; no de 2 clipes, as duas falas juntas (cada uma com até 18 palavras)",
+    },
     fala_reserva: { type: "string", description: "Fala reserva de até 16 palavras, com outro gancho" },
     storyboard: { type: "array", items: quadro, minItems: 6, maxItems: 6 },
     prompt_storyboard_imagem: { type: "string", description: "Prompt em inglês para gerar a imagem do storyboard (grade 2x3)" },
@@ -506,11 +568,11 @@ export function encaixarPrompt(prompt: string, limite: number): string {
   if (iNarracao <= fimTrava) return p.slice(0, limite);
   const inicio = p.slice(0, fimTrava).trim();
   const fim = p.slice(iNarracao).trim();
-  const frases = p.slice(fimTrava, iNarracao).trim().match(/[^.]+(?:\.(?=\s|$)|$)/g)?.map((f) => f.trim()).filter(Boolean) ?? [];
+  const frases = p.slice(fimTrava, iNarracao).trim().match(/(?:[^.]|\.(?!\s|$))+(?:\.(?=\s|$)|$)/g)?.map((f) => f.trim()).filter(Boolean) ?? [];
   const montar = () => [inicio, ...frases, fim].join(" ");
   const ehTomada = (f: string) => /\d+\s*-\s*\d+\s*s\b|\d+s:/.test(f);
   // a cena obrigatória (modelo no espelho, calçado no expositor) nunca sai
-  const ehCena = (f: string) => /\b(mirror selfie|a model wearing|held up at the heel)\b/i.test(f);
+  const ehCena = (f: string) => /\b(mirror selfie|a model wearing|held up at the heel|floor-level close-up|POV shot looking down)\b/i.test(f);
   // tira estilo e cenário primeiro, a câmera depois (nunca a 1ª frase, que é o produto, nem a tomada)
   const ehCamera = (f: string) => /\b(shot|camera|push-in|pull-out|slider|dolly|arc)\b/i.test(f);
   for (const tirar of [(f: string) => !ehTomada(f) && !ehCamera(f) && !ehCena(f), (f: string) => !ehTomada(f) && !ehCena(f)]) {
