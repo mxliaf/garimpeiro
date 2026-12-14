@@ -12,7 +12,9 @@ import {
   TRAVA_CURTA,
   conferirResultado,
   encaixarPrompt,
+  garantirCenaProvador,
   garantirFraseDoProduto,
+  suavizarTermosDeRoupa,
   montarPedido,
   type DadosProduto,
   type Destino,
@@ -201,9 +203,11 @@ export async function gerarPacote(opcoes: {
   // garantia final do tamanho: se a IA não conseguiu encurtar, o app encaixa sem perder trava, fala e frase final
   const encaixar = (r: ResultadoEstudio): ResultadoEstudio => ({
     ...r,
+    prompt_storyboard_imagem: suavizarTermosDeRoupa(r.prompt_storyboard_imagem),
     prompts_video: r.prompts_video.map((p) => {
-      const comProduto = garantirFraseDoProduto(p.prompt, frase, limite);
-      return { ...p, prompt: comProduto.length > limite ? encaixarPrompt(comProduto, limite) : comProduto };
+      let texto = suavizarTermosDeRoupa(garantirFraseDoProduto(p.prompt, frase, limite));
+      if (opcoes.tipo === "provador_espelho") texto = garantirCenaProvador(texto);
+      return { ...p, prompt: texto.length > limite ? encaixarPrompt(texto, limite) : texto };
     }),
   });
   resultado = encaixar(await ajustarPrompts(resultado, opcoes.destino, frase));

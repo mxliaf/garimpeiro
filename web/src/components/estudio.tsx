@@ -188,7 +188,7 @@ export function Estudio({
 
         <fieldset>
           <legend className="mb-2 text-sm font-medium text-zinc-700">Tipo de vídeo</legend>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {(Object.keys(TIPOS_VIDEO) as TipoVideo[]).map((t) => (
               <button
                 key={t}

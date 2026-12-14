@@ -9,6 +9,7 @@ import {
   LISTA_TIPOS,
   TIPOS_VIDEO,
   ehCalcado,
+  ehRoupa,
   type DadosProduto,
   type EstiloVisual,
   type TipoVideo,
@@ -76,10 +77,13 @@ function pedido(p: DadosProduto, ficha?: string | null, ideia?: string | null) {
     ficha ? `- O que a IA viu nas fotos:\n${ficha.slice(0, 2500)}` : null,
     ideia ? `- Ideia de vídeo que a usuária anotou (aproveite se for boa): ${ideia.slice(0, 400)}` : null,
     ehCalcado(p) ? `\n${CENA_CALCADO}` : null,
+    ehRoupa(p)
+      ? "\nESTE PRODUTO É ROUPA DE VESTIR: o tipo provador_espelho costuma vender mais (modelo vestindo a peça na frente do espelho, celular cobrindo o rosto, mão passando no tecido). Prefira ele, a não ser que as fotos mostrem algo que funcione melhor de outro jeito."
+      : null,
     "",
     "REGRAS:",
     "- O pedido_extra e as ideias vão além das opções: sugira cenário específico, suporte ou expositor, ação das mãos, ângulo, gancho visual do 1º segundo e o detalhe do produto que merece close.",
-    "- Tudo tem que ser filmável por IA numa tomada contínua, sem mudar o produto, sem texto na tela, sem música e sem mostrar partes do corpo além das mãos (o gerador recusa).",
+    "- Tudo tem que ser filmável por IA numa tomada contínua, sem mudar o produto, sem texto na tela, sem música e sem mostrar partes do corpo além das mãos (o gerador recusa). A única exceção é o tipo provador_espelho, em que a modelo aparece vestida e com o celular cobrindo o rosto (não serve para lingerie, biquíni, maiô nem roupa infantil).",
     "- Não invente função, medida ou benefício que o anúncio não tem.",
     "- motivo, pedido_extra e ideias em português do Brasil, sem termos em inglês (escreva \"suporte de acrílico cristal\", \"expositor giratório espelhado\").",
   ]

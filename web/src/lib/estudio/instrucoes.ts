@@ -46,6 +46,14 @@ export const TIPOS_VIDEO = {
     roteiro:
       "1) o \"antes\": o problema no ambiente, já com as mãos entrando; 2) as mãos pegam o produto; 3) começam a usar; 4) a transformação acontecendo; 5) o \"depois\" revelado; 6) o resultado final com o produto em destaque.",
   },
+  provador_espelho: {
+    nome: "Provador no espelho",
+    resumo: "Roupa vestida, filmada no espelho com o celular",
+    guia:
+      "Para roupa e conjuntinho: uma modelo vestindo a peça se filma num espelho grande, com o celular na frente do rosto (o rosto não aparece), e a mão livre passa no tecido mostrando textura, caimento e detalhes. A fala abre chamando atenção para a peça (\"Gente, olha esse conjuntinho maravilhoso…\") e cita o tecido e o conforto do anúncio.",
+    roteiro:
+      "1) a modelo já vestida de frente para o espelho, celular cobrindo o rosto, o look inteiro no reflexo e a mão livre já no tecido; 2) a mão desliza pela parte de cima, mostrando a textura e o caimento; 3) chega mais perto do espelho para o detalhe (costura, botão, alça, estampa); 4) vira de lado devagar, mostrando o caimento de lado e de costas; 5) a mão mostra a parte de baixo ou o 2º detalhe; 6) volta de frente, ajeita a peça e fecha com o look inteiro.",
+  },
 } as const;
 
 /** Estilo visual escolhido na tela: muda cenário, luz, cor, câmera e som do storyboard e dos prompts. */
@@ -149,7 +157,7 @@ REGRA Nº 1 — FIDELIDADE AO PRODUTO (vale mais que todas)
 - Nunca invente função, medida, material, marca, logo ou benefício. Nada de promessa que o anúncio não faz nem urgência falsa.
 
 FORMATO QUE VENDE (análise dos vídeos publicados)
-- Ação no 1º segundo: mãos pegando, abrindo, ligando, encaixando ou usando o produto. Nunca cenário parado nem câmera passeando sozinha.
+- Ação no 1º segundo: mãos pegando, abrindo, ligando, encaixando ou usando o produto. Nunca cenário parado nem câmera passeando sozinha. (No tipo Provador no espelho, a modelo já aparece vestida no espelho com a mão no tecido.)
 - "Female hands with delicate nails" fazendo a ação; para produto masculino, "male hands". A mão nunca cobre o produto nem muda a forma dele.
 - Uma tomada contínua por vídeo, com UM movimento de câmera simples (slow push-in, pull-out, lateral slider ou arco de no máximo 15°). Sem cortes, sem órbita completa, sem câmera tremida.
 - Duração: 12 a 15 s numa tomada só (é o que cabe a fala completa sem a voz cortar). Moda e produtos que pedem demonstração: 20 s (dois clipes de 10 s).
@@ -232,6 +240,64 @@ export const CENA_CALCADO = [
   "- No prompt de vídeo (inglês), mesmo no resumido, mantenha esta cena com estas palavras: \"held up at the heel by a clear acrylic stand, toe tilted down as if floating, on a round mirrored turntable slowly rotating, reflections on the mirror\". Nunca mostre pés ou pernas (o filtro recusa); o calçado aparece sozinho.",
 ].join("\n");
 
+/** Roupa de vestir (para a sugestão indicar o provador no espelho). Peça íntima e roupa infantil ficam de fora. */
+export const ehRoupa = (p: Pick<DadosProduto, "titulo" | "nicho">) => {
+  // \b não funciona com palavra que termina em letra acentuada ("sutiã", "maiô"): usa limites por letra
+  const palavra = (lista: string) => new RegExp(`(?<!\\p{L})(${lista})(?!\\p{L})`, "iu");
+  return (
+    !palavra("lingerie|suti[aã]s?|calcinhas?|cuecas?|biqu[ií]nis?|mai[oô]s?|meias?|cabides?|organizador|capa|infantil|beb[eê]s?|menin[ao]s?|kids").test(p.titulo) &&
+    palavra(
+      "conjunt(?:o|os|inho|inhos)|vestid(?:o|os|inho)|blus(?:a|as|inha|inhas)|camis(?:a|as|eta|etas)|cropped|saias?|shorts?|bermudas?|cal[cç]as?|macac(?:ão|ões|ãozinho|aquinho)|jaquetas?|casacos?|moletons?|blazers?|kimonos?|quimonos?|regatas?|leggings?|pijamas?|tops?|alfaiataria|tricô|tricot",
+    ).test(p.titulo)
+  );
+};
+
+export const CENA_PROVADOR = [
+  "REGRAS DO PROVADOR NO ESPELHO (neste tipo, valem mais que as regras gerais de mãos):",
+  "- É o único tipo em que a pessoa aparece: uma modelo adulta vestindo EXATAMENTE a peça do anúncio (mesma cor, estampa, modelagem, comprimento e peças), num quarto ou closet com espelho grande de chão. O vídeo mostra o REFLEXO no espelho: ela segura o celular na frente do rosto, filmando, e o rosto nunca aparece. Peça masculina: modelo masculino e voz masculina.",
+  "- A ação do 1º segundo é ela já vestida no espelho com a mão livre no tecido. A mão mostra textura, caimento, costuras e os detalhes da ficha; a peça nunca fica escondida pela mão ou pelo celular.",
+  "- Pose natural e discreta, como quem mostra o look para as amigas; nada de pose sensual. Movimentos lentos (vira de lado devagar, sem giro rápido). A câmera é o celular dela: o enquadramento acompanha o reflexo, quase parado.",
+  "- Moda pede 20 s em 2 clipes de 10 s: descreva a modelo, o celular e o cenário do MESMO jeito nos 2 prompts (cor e comprimento do cabelo, unhas, cor da capinha, cômodo, luz) para nada mudar entre os clipes.",
+  "- No prompt em inglês, logo depois da frase do produto, use estas palavras: \"Mirror selfie video: a model wearing the <peça> at a full-length mirror, phone hiding her face; we see her reflection.\" e, para a mão, \"her free hand smooths the fabric\". Nunca nomeie partes do corpo, nem dentro de palavras compostas (nada de waistband, neckline, shoulder strap: use elastic band, collar, straps). Use \"fitted\" em vez de tight.",
+  "- No prompt da imagem do storyboard, troque \"Same setting, lighting and hands\" por \"Same model, outfit, mirror and lighting\".",
+  "- Fala: abre com o gancho de quem mostra o look (\"Gente, olha esse conjuntinho maravilhoso…\", trocando pelo nome da peça), cita 1 ou 2 qualidades reais do anúncio (tecido, conforto, caimento) e fecha com o convite. Só cite o nome da loja se ele for curto e fácil de falar.",
+  "- Lingerie, biquíni, maiô e roupa infantil: não use modelo (o gerador recusa); mostre a peça num cabide em frente ao espelho, com a mão passando no tecido.",
+].join("\n");
+
+/** A frase que põe a modelo em cena no provador; sem ela o gerador pode mostrar a roupa sozinha. */
+export const fraseProvador = (peca: string) =>
+  `Mirror selfie video: a model wearing the ${peca} at a full-length mirror, phone hiding her face; we see her reflection.`;
+
+/** No provador, garante a frase da modelo logo depois da frase do produto (ou da trava). */
+export function garantirCenaProvador(prompt: string): string {
+  if (/\ba model (wearing|in the)\b/i.test(prompt)) return prompt;
+  const peca = prompt.match(/The (.{3,60}?) (?:is|are) EXACTLY/)?.[1] ?? "outfit";
+  const depoisDe = (re: RegExp) => {
+    const i = prompt.search(re);
+    if (i < 0) return -1;
+    const fim = prompt.slice(i).search(/\.(\s|$)/);
+    return fim < 0 ? -1 : i + fim + 1;
+  };
+  let onde = depoisDe(/\bProduct:/);
+  if (onde < 0) onde = depoisDe(/(change nothing\.|The image prevails over the text\.)/);
+  if (onde < 0) return prompt;
+  return `${prompt.slice(0, onde)} ${fraseProvador(peca)} ${prompt.slice(onde).trim()}`.replace(/\s+/g, " ");
+}
+
+/** Termos de roupa que carregam parte do corpo dentro da palavra: troca por equivalentes sem ela. */
+export function suavizarTermosDeRoupa(texto: string): string {
+  return texto
+    .replace(/\bhigh[- ]waist(ed)?\b/gi, "high-rise")
+    .replace(/\b(mid|low)[- ]waist(ed)?\b/gi, "$1-rise")
+    .replace(/\bwaistbands?\b/gi, "elastic band")
+    .replace(/\bnecklines?\b/gi, "collar")
+    .replace(/\boff[- ]the[- ]shoulders?\b/gi, "bardot-style")
+    .replace(/\bone[- ]shoulder\b/gi, "asymmetric")
+    .replace(/\bshoulder[- ]straps?\b/gi, "straps")
+    .replace(/\bbodycon\b/gi, "fitted")
+    .replace(/\bskin[- ]tight\b/gi, "fitted");
+}
+
 export function montarPedido(
   p: DadosProduto,
   tipo: TipoVideo,
@@ -271,7 +337,7 @@ export function montarPedido(
           "FIDELIDADE: no storyboard e nos prompts, o produto tem EXATAMENTE as cores, o formato, as peças, as contagens e os detalhes da ficha e da primeira foto. Não acrescente estampas, logos, acessórios, peças ou cores que não aparecem; não troque a cor por uma variação. Nas ações, mostre os detalhes da ficha (ex.: a fivela, a textura do tecido) em vez de qualidades genéricas.",
         ]
       : []),
-    ehCalcado(p) ? `\n${CENA_CALCADO}` : null,
+    tipo === "provador_espelho" ? `\n${CENA_PROVADOR}` : ehCalcado(p) ? `\n${CENA_CALCADO}` : null,
     visual?.referencias
       ? `\nIMAGENS DE REFERÊNCIA DA USUÁRIA (${visual.referencias}, marcadas como "Referência da usuária"): copie delas a ideia de cena, pose, suporte, enquadramento, cenário ou luz, conforme o pedido. Elas NÃO são o produto: o produto continua EXATAMENTE o das fotos do anúncio e da ficha (nunca copie cor, formato ou detalhes do objeto que aparece na referência). Descreva a ideia em palavras nos prompts; o gerador de vídeo não vai receber essas imagens.`
       : null,
@@ -443,13 +509,30 @@ export function encaixarPrompt(prompt: string, limite: number): string {
   const frases = p.slice(fimTrava, iNarracao).trim().match(/[^.]+(?:\.(?=\s|$)|$)/g)?.map((f) => f.trim()).filter(Boolean) ?? [];
   const montar = () => [inicio, ...frases, fim].join(" ");
   const ehTomada = (f: string) => /\d+\s*-\s*\d+\s*s\b|\d+s:/.test(f);
+  // a cena obrigatória (modelo no espelho, calçado no expositor) nunca sai
+  const ehCena = (f: string) => /\b(mirror selfie|a model wearing|held up at the heel)\b/i.test(f);
   // tira estilo e cenário primeiro, a câmera depois (nunca a 1ª frase, que é o produto, nem a tomada)
   const ehCamera = (f: string) => /\b(shot|camera|push-in|pull-out|slider|dolly|arc)\b/i.test(f);
-  for (const tirar of [(f: string) => !ehTomada(f) && !ehCamera(f), (f: string) => !ehTomada(f)]) {
+  for (const tirar of [(f: string) => !ehTomada(f) && !ehCamera(f) && !ehCena(f), (f: string) => !ehTomada(f) && !ehCena(f)]) {
     for (let i = frases.length - 1; i > 0 && montar().length > limite; i--) {
       if (tirar(frases[i])) frases.splice(i, 1);
     }
   }
+  if (montar().length <= limite) return montar();
+  // a tomada veio em várias frases ("0-4s: …. 4-7s: …."): tira as últimas, ficando com duas
+  const tirarTomadas = (minimo: number) => {
+    for (let i = frases.length - 1; i > 0 && montar().length > limite; i--) {
+      if (ehTomada(frases[i]) && !ehCena(frases[i]) && frases.filter(ehTomada).length > minimo) frases.splice(i, 1);
+    }
+  };
+  tirarTomadas(2);
+  if (montar().length <= limite) return montar();
+  // a frase do produto passa de 170: corta no fim de uma parte dela
+  if (/^Product:/.test(frases[0] ?? "") && frases[0].length > 180) {
+    frases[0] = enxugarFrase(frases[0], Math.max(180, frases[0].length - (montar().length - limite)));
+    if (montar().length <= limite) return montar();
+  }
+  tirarTomadas(1);
   if (montar().length <= limite) return montar();
   // encurta a tomada: fica com os primeiros trechos inteiros que couberem
   const iTomada = frases.findIndex(ehTomada);
@@ -469,6 +552,37 @@ export function encaixarPrompt(prompt: string, limite: number): string {
 }
 
 /**
+ * Encurta a frase do produto tirando primeiro os detalhes ("with gathered side details",
+ * "featuring a front slit"), das últimos para os primeiros, sem tirar contagens nem as peças
+ * ("ONE top and ONE skirt" continua inteiro).
+ */
+function enxugarFrase(frase: string, max: number): string {
+  let curta = frase.trim().replace(/\s+/g, " ");
+  const detalhes = [...curta.matchAll(/\s(?:with|featuring)\s.*?(?=\s(?:and|plus)\s(?:ONE|TWO|THREE|FOUR|FIVE|SIX|EXACTLY|\d)\b|[,.;]|$)/g)];
+  for (const m of detalhes.reverse()) {
+    if (curta.length <= max) break;
+    if (/\b(EXACTLY|ONE|TWO|THREE|FOUR|FIVE|SIX|\d+)\b|\bnot\b/.test(m[0])) continue;
+    curta = curta.slice(0, m.index) + curta.slice(m.index! + m[0].length);
+  }
+  return cortarFrase(curta, max);
+}
+
+/** Corta uma frase no fim de uma parte dela (vírgula) ou de uma palavra, terminando com ponto. */
+function cortarFrase(frase: string, max: number): string {
+  let curta = frase.trim().replace(/\s+/g, " ");
+  if (curta.length > max) {
+    // corta no fim de uma parte da frase (vírgula), para não sobrar "and front straps fully"
+    const pedaco = curta.slice(0, max);
+    const virgula = pedaco.lastIndexOf(",");
+    const juncao = Math.max(pedaco.lastIndexOf(" and "), pedaco.lastIndexOf(" with "));
+    const corte = Math.max(virgula, juncao);
+    // só usa a vírgula ou o "and" se não jogar fora muita coisa; senão corta no fim de uma palavra
+    curta = corte >= Math.max(100, max - 60) ? pedaco.slice(0, corte) : pedaco.replace(/[\s,;:]+\S*$/, "");
+  }
+  return curta.replace(/[\s.,;:]*$/, ".");
+}
+
+/**
  * O prompt precisa da frase do produto ("Product: …") logo depois da trava. Se a IA pulou,
  * o app põe a frase da ficha visual (cortada no fim de uma palavra para caber no limite).
  */
@@ -479,15 +593,7 @@ export function garantirFraseDoProduto(prompt: string, frase: string | undefined
     return i < 0 ? -1 : prompt.indexOf(".", i) + 1;
   })();
   if (fimTrava <= 0) return prompt;
-  const espaco = Math.max(170, limite - prompt.length - 10);
-  let curta = frase.trim().replace(/\s+/g, " ");
-  if (curta.length > espaco) {
-    // corta no fim de uma parte da frase (vírgula), para não sobrar "and front straps fully"
-    const pedaco = curta.slice(0, espaco);
-    const virgula = pedaco.lastIndexOf(",");
-    curta = virgula >= 100 ? pedaco.slice(0, virgula) : pedaco.replace(/[\s,;:]+\S*$/, "");
-  }
-  curta = curta.replace(/[\s.,;:]*$/, ".");
+  const curta = enxugarFrase(frase, Math.max(170, limite - prompt.length - 10));
   return `${prompt.slice(0, fimTrava)} Product: ${curta} ${prompt.slice(fimTrava).trim()}`;
 }
 
