@@ -60,7 +60,7 @@ export const TIPOS_VIDEO = {
     guia:
       "Para sapato, sandália e salto: câmera parada na altura do chão mostrando só o calçado e a barra da calça. Ela, sentada, calça e fecha a fivela enquanto a fala conta as medidas reais e como ele encaixa e firma no pé; no fim, se levanta para mostrar o calçado em pé. Rosto nunca aparece.",
     roteiro:
-      "1) sentada na beira do sofá, um pé já calçado e o outro calçado na mão, câmera no chão de frente; 2) as mãos encaixam o calçado e ele entra certinho; 3) os dedos fecham a fivela ou ajustam a tira; 4) a mão mostra o salto ou a meia pata; 5) ela se levanta devagar e o calçado aparece em pé, firme; 6) vira um pouco de lado ou dá um passo, mostrando a altura do salto.",
+      "1) sentada na beira do sofá, um pé já calçado e o outro calçado na mão, câmera no chão de frente; 2) as mãos encaixam o calçado e ele entra certinho; 3) os dedos fecham a fivela ou ajustam a tira; 4) ainda sentada, cruza um calçado sobre o outro apoiado na ponta e gira de leve, mostrando o salto de lado; 5) se levanta e faz pose de passarela: um calçado cruzado na frente do outro, apoiado na ponta; 6) gira o calçado mostrando o salto de perfil e por trás e termina com passos lentos.",
   },
   pov_calcado: {
     nome: "POV do calçado",
@@ -68,7 +68,7 @@ export const TIPOS_VIDEO = {
     guia:
       "Para sapato, sandália e salto: o ponto de vista é de quem está usando. Sentada de perna cruzada, ela filma de cima o calçado no pé, bem perto da câmera, e o dedo aponta os detalhes (salto, meia pata, tiras, fivela) enquanto a fala conta as medidas reais e como ele abraça e firma no pé; no fim, se levanta e filma de cima o calçado em pé. Rosto nunca aparece.",
     roteiro:
-      "1) visão de cima: perna cruzada com o calçado perto da câmera, girando devagar; 2) o dedo aponta o salto e a altura dele; 3) o dedo passa pelas tiras e pela fivela; 4) a mão mostra como a frente abraça e encaixa; 5) ela se levanta e filma de cima o calçado em pé; 6) dá um passo devagar, mostrando que ele firma ao andar.",
+      "1) visão de cima: perna cruzada com o calçado perto da câmera, girando devagar; 2) o dedo aponta o salto e a altura dele; 3) o dedo passa pelas tiras e pela fivela; 4) os dois calçados lado a lado, um apoiado na ponta com o salto levantado; 5) ela se levanta e filma de cima, abrindo as pontas em V e cruzando um calçado na frente do outro; 6) passos lentos, um calçado cruzando na frente do outro, mostrando que firma ao andar.",
   },
 } as const;
 
@@ -291,6 +291,7 @@ export const cenaCalcadoNoPe = (tipo: TipoVideo) =>
     tipo === "calcando_close"
       ? "- Câmera PARADA no chão, de frente e um pouco de lado (no máximo um push-in bem leve). Clipe 1: sentada na beira do sofá, ela calça e fecha a fivela enquanto a fala apresenta o calçado. Clipe 2: termina de ajustar, se levanta devagar e fica em pé, virando um pouco de lado para mostrar o salto."
       : "- Câmera na mão dela, olhando de cima para baixo (ponto de vista de quem usa), bem perto do calçado. Clipe 1: sentada de perna cruzada, gira o calçado devagar para a câmera e o dedo aponta salto, meia pata, tiras e fivela enquanto a fala apresenta. Clipe 2: ela se levanta e filma de cima o calçado em pé, dando um passo devagar.",
+    "- POSES (o calçado nunca fica parado; a IA tende a congelar a modelo): troque de pose a cada 2 ou 3 s, sempre devagar e com elegância, uma pose diferente por trecho de tempo. Sentada: (a) um calçado cruzado sobre o outro, o da frente apoiado só na ponta — \"sandals crossed, front one on its tip\"; (b) um apoiado na ponta com o salto levantado do chão e o outro inteiro no chão — \"one sandal on its tip, heel lifted\"; (c) gira o calçado de um lado para o outro mostrando o salto e a lateral — \"sandal turns side to side, heel in profile\"; (d) balança de leve e encosta o salto no chão — \"sandal sways, taps its heel\". Em pé: (e) pose de passarela, um cruzado na frente do outro apoiado na ponta — \"standing, one sandal crossed in front on its tip\"; (f) um vai para o lado e vira, mostrando o salto de perfil — \"one sandal steps aside, heel in profile\"; (g) gira para mostrar o salto por trás — \"sandal pivots, back of the heel\"; (h) levanta o salto do chão e apoia de novo — \"sandal lifts its heel, sets it down\"; (i) os dois juntos e as pontas abrem em V — \"sandals together, tips open into a V\"; (j) passos lentos cruzando um na frente do outro — \"slow catwalk steps, sandals crossing\". Troque \"sandal\" pelo nome curto do calçado em inglês. No storyboard, cada quadro tem a sua pose; nos prompts, cada trecho de tempo é SÓ a frase curta da pose (ex.: \"0-3s: sandals crossed, front one on its tip; 3-6s: sandal turns side to side, heel in profile; 6-10s: sandal sways, taps its heel\"), sem adjetivos, para caber no limite.",
     "- Vídeo de 20 s em 2 clipes de 10 s, cada clipe com a sua fala de 12 a 18 palavras, frases inteiras (nunca corte uma frase entre os clipes). Clipe 1: gancho + medidas reais. Clipe 2: como fica no pé (encaixe, firmeza, o fecho) + convite com urgência sutil. Os tempos de cada prompt começam em 0 (0-3s, 3-7s, 7-10s). Descreva a calça, o tapete, o sofá e a luz do MESMO jeito nos 2 prompts, para nada mudar entre os clipes.",
     `- No prompt em inglês, NUNCA escreva feet, foot, legs, toes, ankles, barefoot nem palavras compostas com elas (wide-leg): o calçado aparece sendo usado sem nomear o corpo (\"worn\", \"puts on\", \"fastens the buckle\", \"stands up\"). As partes do calçado podem (heel, platform, straps, buckle, ankle strap). Logo depois da frase do produto, use estas palavras: \"${CENAS_EN[tipo]!.frase("<calçado>")}\"`,
     "- FALA (o jeito das vendedoras de calçado, com gancho que prende): abre com o nome do modelo, \"Gente, olha essa sandália!\" ou \"Pra quem ama um salto alto…\" (\"voltou pro estoque\" ou \"sucesso por aqui\" só se o anúncio tiver muitas vendas). Depois as MEDIDAS reais do anúncio ditas por extenso (\"catorze de salto e cinco e meio de meia pata\"), só se estiverem no anúncio, nunca invente. E como fica no pé: encaixe perfeito, abraça o pé, firma no pé, calça super bem, o fecho segura a frente (escolha o que combina com o modelo; conforto só se o anúncio disser). Fecha com urgência sutil: \"Sejam rápidas, porque salto bonito não para no estoque!\", \"Corre pra garantir a sua!\". Diga \"pé\" no singular (nunca \"pés\" nem \"pernas\") e não diga a numeração que você usa.",
@@ -306,12 +307,12 @@ const CENAS_EN: Partial<Record<TipoVideo, { tem: RegExp; frase: (nome: string) =
   calcando_close: {
     tem: /floor-level close-up[^.]{0,40}\bwoman\b/i,
     frase: (nome) =>
-      `Static floor-level close-up of a woman in long jeans wearing the ${nome} by a cream sofa; only the ${nome} and jean hems in frame, face never shown.`,
+      `Static floor-level close-up: a woman in long jeans wears the ${nome}, shifting poses slowly; only ${nome} and jean hems in frame, no face.`,
   },
   pov_calcado: {
     tem: /POV shot looking down[^.]{0,60}\bwoman\b/i,
     frase: (nome) =>
-      `POV shot looking down at the ${nome} worn by a woman in long jeans, close to the camera; only the ${nome} and jean hems in frame, face never shown.`,
+      `POV shot looking down: a woman in long jeans wears the ${nome} near the camera, shifting poses slowly; only ${nome} and jean hems in frame, no face.`,
   },
 };
 
@@ -590,8 +591,8 @@ export function encaixarPrompt(prompt: string, limite: number): string {
   tirarTomadas(2);
   if (montar().length <= limite) return montar();
   // a frase do produto passa de 170: corta no fim de uma parte dela
-  if (/^Product:/.test(frases[0] ?? "") && frases[0].length > 180) {
-    frases[0] = enxugarFrase(frases[0], Math.max(180, frases[0].length - (montar().length - limite)));
+  if (/^Product:/.test(frases[0] ?? "") && frases[0].length > 160) {
+    frases[0] = enxugarFrase(frases[0], Math.max(160, frases[0].length - (montar().length - limite)));
     if (montar().length <= limite) return montar();
   }
   tirarTomadas(1);
@@ -642,6 +643,17 @@ function cortarFrase(frase: string, max: number): string {
     curta = corte >= Math.max(100, max - 60) ? pedaco.slice(0, corte) : pedaco.replace(/[\s,;:]+\S*$/, "");
   }
   return curta.replace(/[\s.,;:]*$/, ".");
+}
+
+/** Cada clipe é gerado sozinho: os tempos do prompt começam em 0 ("10-13s" no clipe 2 vira "0-3s"). */
+export function zerarTempos(prompt: string): string {
+  const tempo = /\b(\d{1,2})\s*-\s*(\d{1,2})\s*s\b/g;
+  const primeiro = tempo.exec(prompt);
+  const inicio = primeiro ? Number(primeiro[1]) : 0;
+  if (!inicio) return prompt;
+  return prompt.replace(tempo, (todo, a: string, b: string) =>
+    Number(a) >= inicio ? `${Number(a) - inicio}-${Number(b) - inicio}s` : todo,
+  );
 }
 
 /**

@@ -15,6 +15,7 @@ import {
   garantirCenaDoTipo,
   garantirFraseDoProduto,
   suavizarTermosDeRoupa,
+  zerarTempos,
   montarPedido,
   type DadosProduto,
   type Destino,
@@ -206,6 +207,7 @@ export async function gerarPacote(opcoes: {
     prompt_storyboard_imagem: suavizarTermosDeRoupa(r.prompt_storyboard_imagem),
     prompts_video: r.prompts_video.map((p) => {
       let texto = suavizarTermosDeRoupa(garantirFraseDoProduto(p.prompt, frase, limite));
+      if (r.prompts_video.length > 1) texto = zerarTempos(texto);
       texto = garantirCenaDoTipo(texto, opcoes.tipo);
       return { ...p, prompt: texto.length > limite ? encaixarPrompt(texto, limite) : texto };
     }),
