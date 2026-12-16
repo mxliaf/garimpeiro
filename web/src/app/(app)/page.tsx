@@ -3,10 +3,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Heart, PackageSearch, Plus, Search } from "lucide-react";
 import { CartaoProduto, type ProdutoResumo } from "@/components/cartao-produto";
+import { concorrencia } from "@/lib/concorrencia";
 import { LISTA_NICHOS } from "@/lib/nichos";
 import { supabaseServidor } from "@/lib/supabase/server";
 
-type Filtros = { q: string; fonte: string; nicho: string; fav: boolean; ordem: string };
+type Filtros = { q: string; fonte: string; nicho: string; fav: boolean; ordem: string; conc: string };
 
 const FONTES = [
   ["", "Todos"],
@@ -19,6 +20,15 @@ const ORDENS = [
   ["", "Mais recentes"],
   ["vendas", "Mais vendidos"],
   ["comissao", "Maior comissão"],
+  ["afiliados", "Menos afiliados"],
+] as const;
+
+// Concorrência (afiliados × vendas). Produto com mais afiliados que vendas nunca aparece, a não ser em "Descartados".
+const CONCORRENCIAS = [
+  ["", "Todos"],
+  ["boas", "Boas oportunidades"],
+  ["conferir", "Conferir afiliados"],
+  ["descartados", "Descartados"],
 ] as const;
 
 function lerFiltros(sp: Record<string, string | string[] | undefined>): Filtros {
@@ -29,6 +39,7 @@ function lerFiltros(sp: Record<string, string | string[] | undefined>): Filtros 
     nicho: LISTA_NICHOS.includes(um(sp.nicho)) ? um(sp.nicho) : "",
     fav: um(sp.fav) === "1",
     ordem: ORDENS.some(([v]) => v === um(sp.ordem)) ? um(sp.ordem) : "",
+    conc: CONCORRENCIAS.some(([v]) => v === um(sp.conc)) ? um(sp.conc) : "",
   };
 }
 
@@ -41,6 +52,7 @@ function com(f: Filtros, troca: Partial<Filtros>) {
   if (n.nicho) p.set("nicho", n.nicho);
   if (n.fav) p.set("fav", "1");
   if (n.ordem) p.set("ordem", n.ordem);
+  if (n.conc) p.set("conc", n.conc);
   const s = p.toString();
   return s ? `/?${s}` : "/";
 }
@@ -72,7 +84,7 @@ async function Caixa({ filtros: f }: { filtros: Filtros }) {
 
   let consulta = supabase
     .from("produtos")
-    .select("id, titulo, imagem_url, fonte, preco, comissao_pct, comissao_valor, vendas, avaliacao, favorito", { count: "exact" });
+    .select("id, titulo, imagem_url, fonte, preco, comissao_pct, comissao_valor, vendas, afiliados, avaliacao, favorito", { count: "exact" });
   if (f.q) consulta = consulta.ilike("titulo", `%${f.q.replace(/[%_\\]/g, "\\$&")}%`);
   if (f.fonte === "shopee") consulta = consulta.in("fonte", ["shopee", "shopee_api"]);
   else if (f.fonte) consulta = consulta.eq("fonte", f.fonte);
@@ -80,11 +92,26 @@ async function Caixa({ filtros: f }: { filtros: Filtros }) {
   if (f.fav) consulta = consulta.eq("favorito", true);
   if (f.ordem === "vendas") consulta = consulta.order("vendas", { ascending: false, nullsFirst: false });
   else if (f.ordem === "comissao") consulta = consulta.order("comissao_pct", { ascending: false, nullsFirst: false });
-  consulta = consulta.order("criado_em", { ascending: false }).limit(200);
+  else if (f.ordem === "afiliados") consulta = consulta.order("afiliados", { ascending: true, nullsFirst: false });
+  consulta = consulta.order("criado_em", { ascending: false }).limit(f.conc ? 1000 : 200);
 
-  const { data, count } = await consulta;
-  const produtos = (data ?? []) as ProdutoResumo[];
-  const filtrando = Boolean(f.q || f.fonte || f.nicho || f.fav);
+  const { data, count: total } = await consulta;
+  // a comparação afiliados × vendas é entre duas colunas: é feita aqui, não no banco
+  const nivel = (p: ProdutoResumo) => concorrencia(p.afiliados, p.vendas).nivel;
+  const todos = (data ?? []) as ProdutoResumo[];
+  const descartados = todos.filter((p) => nivel(p) === "descartar").length;
+  const produtos = todos
+    .filter((p) => {
+      const n = nivel(p);
+      if (f.conc === "descartados") return n === "descartar";
+      if (n === "descartar") return false;
+      if (f.conc === "boas") return n === "pouca" || n === "boa";
+      if (f.conc === "conferir") return n === "conferir" && (p.fonte === "shopee" || p.fonte === "shopee_api");
+      return true;
+    })
+    .slice(0, 200);
+  const count = f.conc ? produtos.length : (total ?? todos.length) - descartados;
+  const filtrando = Boolean(f.q || f.fonte || f.nicho || f.fav || f.conc);
 
   return (
     <>
@@ -94,6 +121,7 @@ async function Caixa({ filtros: f }: { filtros: Filtros }) {
           {f.nicho && <input type="hidden" name="nicho" value={f.nicho} />}
           {f.fav && <input type="hidden" name="fav" value="1" />}
           {f.ordem && <input type="hidden" name="ordem" value={f.ordem} />}
+          {f.conc && <input type="hidden" name="conc" value={f.conc} />}
           <label className="relative flex-1">
             <span className="sr-only">Buscar produto</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
@@ -138,6 +166,21 @@ async function Caixa({ filtros: f }: { filtros: Filtros }) {
               </Link>
             ))}
           </div>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {CONCORRENCIAS.map(([v, rotulo]) => (
+            <Link
+              key={v || "todas"}
+              href={com(f, { conc: v })}
+              className={`rounded-full px-3 py-1.5 text-xs font-medium ring-1 ${
+                f.conc === v ? "bg-emerald-600 text-white ring-emerald-600" : "text-zinc-600 ring-zinc-200 hover:bg-zinc-50"
+              }`}
+            >
+              {rotulo}
+              {v === "descartados" && descartados > 0 && f.conc !== "descartados" ? ` (${descartados})` : ""}
+            </Link>
+          ))}
         </div>
 
         <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">

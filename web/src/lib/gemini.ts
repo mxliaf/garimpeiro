@@ -76,6 +76,8 @@ export async function estruturarProduto(texto: string, fonte: string, endereco?:
 
 export type PrintLido = ProdutoExtraido & {
   fonte?: "shopee" | "tiktok" | "manual";
+  /** "74 Afiliados promoveram" (só aparece no aplicativo da Shopee). */
+  afiliados?: number;
   /** Onde está a foto do produto no print: [y0, x0, y1, x1] de 0 a 1000. */
   foto?: number[];
 };
@@ -85,6 +87,7 @@ const ESQUEMA_PRINT = {
   properties: {
     ...ESQUEMA.properties,
     fonte: { type: "string", enum: ["shopee", "tiktok", "manual"], description: "De qual app é o print" },
+    afiliados: { type: "integer", description: "Número de 'Afiliados promoveram' (ex.: '74 Afiliados promoveram' = 74). Omita se não aparecer." },
     foto: {
       type: "array",
       items: { type: "integer" },
@@ -108,6 +111,7 @@ export async function lerPrintProduto(imagemBase64: string, mime: string): Promi
                 "Este é um print de uma página de produto (Shopee, TikTok Shop ou painel de afiliados).",
                 "Extraia os dados do produto PRINCIPAL. Use só o que está escrito; deixe de fora o que não aparecer.",
                 "Números sem símbolo de moeda; '3,3 mil vendidos' = 3300; comissão em % e em reais se aparecerem.",
+                "Se aparecer 'N Afiliados promoveram', guarde N em afiliados.",
                 "Marque também a caixa da foto principal do produto.",
               ].join("\n"),
             },
@@ -127,4 +131,53 @@ export async function lerPrintProduto(imagemBase64: string, mime: string): Promi
     console.error("gemini: não consegui ler o print", erro instanceof Error ? erro.message : erro);
     return null;
   }
+}
+
+export type AfiliadosLidos = { afiliados?: number; vendas?: number; titulo?: string };
+
+const ESQUEMA_AFILIADOS = {
+  type: "object",
+  properties: {
+    afiliados: { type: "integer", description: "O número em 'N Afiliados promoveram'. Ex.: '74 Afiliados promoveram' = 74; '1,2mil Afiliados promoveram' = 1200." },
+    vendas: { type: "integer", description: "O número de vendidos do produto. Ex.: '1mil+ Vendido' = 1000; '10mil+ vendidos' = 10000; '3,3mil vendidos' = 3300; '845 vendidos' = 845." },
+    titulo: { type: "string", description: "Nome do produto, como aparece no print" },
+  },
+};
+
+/** Lê, no print do aplicativo da Shopee, quantos afiliados promoveram e quantos foram vendidos. */
+export async function lerPrintAfiliados(imagemBase64: string, mime: string): Promise<AfiliadosLidos | null> {
+  // o Gemini grátis às vezes fica lotado (503): tenta o outro modelo antes de desistir
+  for (const modelo of [...new Set([MODELO_RAPIDO, MODELO_GEMINI])]) {
+    try {
+      const resposta = await gemini().models.generateContent({
+        model: modelo,
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { inlineData: { mimeType: mime, data: imagemBase64 } },
+              {
+                text: [
+                  "Print da página de um produto no aplicativo da Shopee (área de afiliados).",
+                  "Perto do preço aparece uma linha como: '74 Afiliados promoveram | ★4.8 | 1mil+ Vendido'.",
+                  "Devolva o número de afiliados que promoveram e o número de vendidos. Use só o que está escrito; omita o que não aparecer.",
+                ].join("\n"),
+              },
+            ],
+          },
+        ],
+        config: {
+          responseMimeType: "application/json",
+          responseJsonSchema: ESQUEMA_AFILIADOS,
+          temperature: 0,
+          abortSignal: AbortSignal.timeout(40_000),
+        },
+      });
+      const dados = JSON.parse(resposta.text ?? "{}") as AfiliadosLidos;
+      return typeof dados === "object" && dados ? dados : null;
+    } catch (erro) {
+      console.error(`gemini (${modelo}): não consegui ler os afiliados do print`, erro instanceof Error ? erro.message : erro);
+    }
+  }
+  return null;
 }

@@ -32,6 +32,8 @@ export const Produto = z.object({
   comissao_pct: numero,
   comissao_valor: numero,
   vendas: numero,
+  /** "Afiliados promoveram", do aplicativo da Shopee. */
+  afiliados: numero,
   avaliacao: numero,
   loja: z.string().trim().max(200).optional(),
   nicho: z.string().trim().max(60).optional(),

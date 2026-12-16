@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Flame, Package, PlusCircle } from "lucide-react";
+import { Flame, Package, Pickaxe, PlusCircle } from "lucide-react";
 
 export const ITENS_MENU = [
   { href: "/", rotulo: "Produtos", icone: Package },
+  { href: "/garimpo", rotulo: "Garimpo", icone: Pickaxe },
   { href: "/virais", rotulo: "Virais", icone: Flame },
   { href: "/produtos/novo", rotulo: "Adicionar", icone: PlusCircle },
 ] as const;
@@ -39,7 +40,7 @@ export function MenuLateral({ caminho = null }: { caminho?: string | null }) {
 /** Barra de baixo (celular). */
 export function MenuInferior({ caminho = null }: { caminho?: string | null }) {
   return (
-    <nav className="grid grid-cols-3">
+    <nav className="grid grid-cols-4">
       {ITENS_MENU.map(({ href, rotulo, icone: Icone }) => (
         <Link
           key={href}

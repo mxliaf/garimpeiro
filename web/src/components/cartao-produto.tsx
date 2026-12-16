@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ImageOff, Sparkles, Star } from "lucide-react";
 import { Favorito } from "./favorito";
+import { SeloConcorrencia } from "./conferir-afiliados";
 import { compacto, real } from "@/lib/formato";
 
 export type ProdutoResumo = {
@@ -12,6 +13,7 @@ export type ProdutoResumo = {
   comissao_pct: number | null;
   comissao_valor: number | null;
   vendas: number | null;
+  afiliados: number | null;
   avaliacao: number | null;
   favorito: boolean;
 };
@@ -64,6 +66,9 @@ export function CartaoProduto({ p }: { p: ProdutoResumo }) {
             </span>
           )}
         </p>
+        {(p.afiliados != null || p.fonte === "shopee" || p.fonte === "shopee_api") && (
+          <SeloConcorrencia afiliados={p.afiliados} vendas={p.vendas} />
+        )}
         <Link
           href={`/produtos/${p.id}#estudio`}
           className="mt-auto flex items-center justify-center gap-1.5 rounded-xl bg-zinc-100 py-2 text-xs font-semibold text-zinc-700 transition hover:bg-emerald-600 hover:text-white"

@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, Clapperboard, ExternalLink, ImageOff, Link2, Star } from "lucide-react";
 import { supabaseServidor } from "@/lib/supabase/server";
 import { ApagarProduto } from "@/components/apagar-produto";
+import { ConferirAfiliados } from "@/components/conferir-afiliados";
 import { SELOS } from "@/components/cartao-produto";
 import { Estudio } from "@/components/estudio";
 import { Favorito } from "@/components/favorito";
@@ -52,6 +53,7 @@ async function Produto({ id }: { id: string }) {
   const texto = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
   const ideiaVideo = texto(brutos.ideia_video);
   const linkOferta = texto(brutos.link_oferta);
+  const vendasDaApi = brutos.vendas_fonte === "api";
   const ofertaSegura = linkOferta && /^https:\/\/affiliate\.(shopee|tiktok)\./i.test(linkOferta) ? linkOferta : undefined;
 
   return (
@@ -81,7 +83,7 @@ async function Produto({ id }: { id: string }) {
           </div>
           <dl className="grid grid-cols-2 gap-2 text-sm xl:grid-cols-4">
             <Dado rotulo="Comissão" valor={p.comissao_pct != null ? `${String(p.comissao_pct).replace(".", ",")}%` : null} extra={p.comissao_valor != null ? real.format(p.comissao_valor) : null} />
-            <Dado rotulo="Vendidos" valor={p.vendas != null ? inteiro.format(p.vendas) : null} />
+            <Dado rotulo={vendasDaApi ? "Vendidos (recentes, API)" : "Vendidos"} valor={p.vendas != null ? inteiro.format(p.vendas) : null} />
             <Dado
               rotulo="Avaliação"
               valor={
@@ -95,6 +97,9 @@ async function Produto({ id }: { id: string }) {
             />
             <Dado rotulo="Loja" valor={p.loja} />
           </dl>
+          {(p.fonte === "shopee" || p.fonte === "shopee_api" || p.afiliados != null) && (
+            <ConferirAfiliados id={p.id} afiliados={p.afiliados} vendas={p.vendas} />
+          )}
           {p.descricao && <p className="line-clamp-4 text-sm text-zinc-600">{p.descricao}</p>}
           {ideiaVideo && (
             <p className="flex gap-2 rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-900">

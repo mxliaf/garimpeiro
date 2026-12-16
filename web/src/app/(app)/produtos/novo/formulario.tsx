@@ -6,13 +6,13 @@ import { LISTA_NICHOS } from "@/lib/nichos";
 import { lerPrint, salvarProduto, type EstadoSalvar } from "./acoes";
 
 type Campos = Record<
-  | "fonte" | "titulo" | "preco" | "preco_original" | "comissao_pct" | "comissao_valor" | "vendas"
+  | "fonte" | "titulo" | "preco" | "preco_original" | "comissao_pct" | "comissao_valor" | "vendas" | "afiliados"
   | "avaliacao" | "loja" | "nicho" | "imagem_url" | "link_produto" | "link_afiliado" | "descricao",
   string
 >;
 
 const VAZIO: Campos = {
-  fonte: "manual", titulo: "", preco: "", preco_original: "", comissao_pct: "", comissao_valor: "", vendas: "",
+  fonte: "manual", titulo: "", preco: "", preco_original: "", comissao_pct: "", comissao_valor: "", vendas: "", afiliados: "",
   avaliacao: "", loja: "", nicho: "", imagem_url: "", link_produto: "", link_afiliado: "", descricao: "",
 };
 
@@ -82,6 +82,7 @@ export function FormularioNovo() {
           comissao_pct: n(d.comissao_pct) || c.comissao_pct,
           comissao_valor: r$(d.comissao_valor) || c.comissao_valor,
           vendas: d.vendas == null ? c.vendas : String(Math.round(d.vendas)),
+          afiliados: d.afiliados == null ? c.afiliados : String(Math.round(d.afiliados)),
           avaliacao: n(d.avaliacao) || c.avaliacao,
           loja: d.loja ?? c.loja,
           nicho: d.nicho && LISTA_NICHOS.includes(d.nicho) ? d.nicho : c.nicho,
@@ -258,11 +259,12 @@ export function FormularioNovo() {
           <Campo rotulo="Nota">
             <input name="avaliacao" inputMode="decimal" value={campos.avaliacao} onChange={mudar("avaliacao")} placeholder="4,8" className={estiloCampo} />
           </Campo>
-          <div className="col-span-2">
-            <Campo rotulo="Loja / vendedor">
-              <input name="loja" value={campos.loja} onChange={mudar("loja")} className={estiloCampo} />
-            </Campo>
-          </div>
+          <Campo rotulo="Afiliados promoveram">
+            <input name="afiliados" inputMode="numeric" value={campos.afiliados} onChange={mudar("afiliados")} placeholder="74" className={estiloCampo} />
+          </Campo>
+          <Campo rotulo="Loja / vendedor">
+            <input name="loja" value={campos.loja} onChange={mudar("loja")} className={estiloCampo} />
+          </Campo>
         </div>
 
         <Campo rotulo="Link do produto" erro={erroDe("link_produto")}>

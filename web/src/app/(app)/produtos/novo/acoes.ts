@@ -50,6 +50,7 @@ export async function salvarProduto(_anterior: EstadoSalvar, form: FormData): Pr
     comissao_pct: texto("comissao_pct"),
     comissao_valor: texto("comissao_valor"),
     vendas: texto("vendas"),
+    afiliados: texto("afiliados"),
     avaliacao: texto("avaliacao"),
     loja: texto("loja"),
     nicho: texto("nicho"),
@@ -86,6 +87,7 @@ export async function salvarProduto(_anterior: EstadoSalvar, form: FormData): Pr
       imagem_url: imagemUrl,
       nicho: classificarNicho(p.nicho, p.titulo),
       vendas: p.vendas === undefined ? undefined : Math.round(p.vendas),
+      afiliados: p.afiliados === undefined ? undefined : Math.round(p.afiliados),
       dados_brutos: { origem: "tela_adicionar" },
     })
     .select("id")
