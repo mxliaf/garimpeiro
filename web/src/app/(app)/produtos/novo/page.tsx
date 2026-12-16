@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { Abas } from "./abas";
 import { FormularioNovo } from "./formulario";
 import { ImportarPlanilha } from "./importar-planilha";
+import { LinkShopee } from "./link-shopee";
 
 export default function NovoProduto() {
   return (
@@ -12,9 +13,9 @@ export default function NovoProduto() {
       </Link>
       <div>
         <h1 className="text-2xl font-semibold">Adicionar produto</h1>
-        <p className="text-sm text-zinc-500">Cole um print, preencha à mão ou traga vários de uma planilha.</p>
+        <p className="text-sm text-zinc-500">Cole o link da Shopee, mande um print, preencha à mão ou traga vários de uma planilha.</p>
       </div>
-      <Abas umPorUm={<FormularioNovo />} planilha={<ImportarPlanilha />} />
+      <Abas link={<LinkShopee />} umPorUm={<FormularioNovo />} planilha={<ImportarPlanilha />} />
     </main>
   );
 }

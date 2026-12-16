@@ -71,7 +71,8 @@ export function idsDoLink(link: string | undefined): { fonte?: "shopee" | "tikto
   if (!link) return {};
   let m: RegExpMatchArray | null;
   if (/shopee\./i.test(link)) {
-    if ((m = link.match(/-i\.(\d+)\.(\d+)/)) || (m = link.match(/\/product\/(\d+)\/(\d+)/))) {
+    // nome-i.<loja>.<item>, /product/<loja>/<item> e /opaanlp/<loja>/<item> (para onde o link curto leva)
+    if ((m = link.match(/-i\.(\d+)\.(\d+)/)) || (m = link.match(/\/(?:product|opaanlp)\/(\d+)\/(\d+)/))) {
       return { fonte: "shopee", loja_id: m[1], origem_id: m[2] };
     }
     // página da oferta no portal de afiliados: affiliate.shopee.com.br/offer/product_offer/<item>

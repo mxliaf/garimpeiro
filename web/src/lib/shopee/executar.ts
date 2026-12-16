@@ -82,6 +82,81 @@ type Existente = {
   dados_brutos: Record<string, unknown> | null;
 };
 
+const CAMPOS_EXISTENTE = "id, fonte, origem_id, vendas, loja, imagem_url, link_produto, link_afiliado, dados_brutos";
+const FONTES_SHOPEE = ["shopee", "shopee_api"];
+
+/** O que a API sabe além das colunas, guardado em dados_brutos. */
+export const extrasDaApi = (p: ProdutoDaApi, agora = new Date().toISOString()) => ({
+  vendas_api: p.vendas_api,
+  potencial: potencial(p),
+  comissao_loja_pct: p.comissao_loja_pct,
+  api_atualizado_em: agora,
+});
+
+/** O produto da Shopee que já está na lista (mesmo item), se houver. */
+export async function acharExistente(banco: SupabaseClient, origemId: string) {
+  const { data, error } = await banco.from("produtos").select(CAMPOS_EXISTENTE).in("fonte", FONTES_SHOPEE).eq("origem_id", origemId).limit(1);
+  if (error) throw new Error(error.message);
+  return (data?.[0] as Existente | undefined) ?? undefined;
+}
+
+/**
+ * Grava um produto vindo da API: atualiza o mesmo item se ele já existe, senão cria.
+ * Preço e comissão valem os da API (são os de agora); o resto só completa o que falta.
+ */
+export async function gravarDaApi(
+  banco: SupabaseClient,
+  p: ProdutoDaApi,
+  e: Existente | undefined,
+  { nicho, extras, origem }: { nicho: string; extras: Record<string, unknown>; origem: string },
+): Promise<{ id: string; novo: boolean } | { erro: string }> {
+  const agora = new Date().toISOString();
+  if (e) {
+    const { error } = await banco
+      .from("produtos")
+      .update({
+        loja_id: p.loja_id,
+        preco: p.preco,
+        preco_original: p.preco_original,
+        comissao_pct: p.comissao_pct,
+        comissao_valor: p.comissao_valor,
+        ...(p.avaliacao != null ? { avaliacao: p.avaliacao } : {}),
+        ...(e.vendas == null && p.vendas_api != null ? { vendas: p.vendas_api } : {}),
+        ...(!e.loja && p.loja ? { loja: p.loja } : {}),
+        ...(!e.imagem_url && p.imagem_url ? { imagem_url: p.imagem_url } : {}),
+        ...(!e.link_produto ? { link_produto: p.link_produto } : {}),
+        ...(!e.link_afiliado && p.link_afiliado ? { link_afiliado: p.link_afiliado } : {}),
+        dados_brutos: { ...(e.dados_brutos ?? {}), ...extras },
+        atualizado_em: agora,
+      })
+      .eq("id", e.id);
+    return error ? { erro: error.message } : { id: e.id, novo: false };
+  }
+  const { data, error } = await banco
+    .from("produtos")
+    .insert({
+      fonte: "shopee",
+      origem_id: p.origem_id,
+      loja_id: p.loja_id,
+      titulo: p.titulo,
+      preco: p.preco,
+      preco_original: p.preco_original,
+      comissao_pct: p.comissao_pct,
+      comissao_valor: p.comissao_valor,
+      vendas: p.vendas_api,
+      avaliacao: p.avaliacao,
+      loja: p.loja,
+      nicho,
+      imagem_url: p.imagem_url,
+      link_produto: p.link_produto,
+      link_afiliado: p.link_afiliado,
+      dados_brutos: { origem, vendas_fonte: "api", ...extras },
+    })
+    .select("id")
+    .single();
+  return error || !data ? { erro: error?.message ?? "sem id" } : { id: data.id as string, novo: true };
+}
+
 export async function executarGarimpo(banco: SupabaseClient, config: ConfigGarimpo, origem: Resumo["origem"]): Promise<Resumo> {
   const inicio = Date.now();
   const erros: string[] = [];
@@ -119,8 +194,8 @@ export async function executarGarimpo(banco: SupabaseClient, config: ConfigGarim
   if (lista.length) {
     const { data, error } = await banco
       .from("produtos")
-      .select("id, fonte, origem_id, vendas, loja, imagem_url, link_produto, link_afiliado, dados_brutos")
-      .in("fonte", ["shopee", "shopee_api"])
+      .select(CAMPOS_EXISTENTE)
+      .in("fonte", FONTES_SHOPEE)
       .in(
         "origem_id",
         lista.map((p) => p.origem_id),
@@ -130,69 +205,19 @@ export async function executarGarimpo(banco: SupabaseClient, config: ConfigGarim
     } else {
       const existentes = new Map((data as Existente[]).map((e) => [e.origem_id, e]));
       const agora = new Date().toISOString();
-      const extras = (p: (typeof lista)[number]) => ({
-        vendas_api: p.vendas_api,
-        potencial: potencial(p),
-        comissao_loja_pct: p.comissao_loja_pct,
-        palavra_garimpo: p.palavra,
-        api_atualizado_em: agora,
-      });
+      const extras = (p: ProdutoDaApi) => extrasDaApi(p, agora);
 
       for (const p of lista) {
-        const e = existentes.get(p.origem_id);
-        if (e) {
-          // preço e comissão valem os da API (são os de agora); o resto só completa o que falta
-          const { error: erro } = await banco
-            .from("produtos")
-            .update({
-              loja_id: p.loja_id,
-              preco: p.preco,
-              preco_original: p.preco_original,
-              comissao_pct: p.comissao_pct,
-              comissao_valor: p.comissao_valor,
-              ...(p.avaliacao != null ? { avaliacao: p.avaliacao } : {}),
-              ...(e.vendas == null && p.vendas_api != null ? { vendas: p.vendas_api } : {}),
-              ...(!e.loja && p.loja ? { loja: p.loja } : {}),
-              ...(!e.imagem_url && p.imagem_url ? { imagem_url: p.imagem_url } : {}),
-              ...(!e.link_produto ? { link_produto: p.link_produto } : {}),
-              ...(!e.link_afiliado && p.link_afiliado ? { link_afiliado: p.link_afiliado } : {}),
-              dados_brutos: { ...(e.dados_brutos ?? {}), ...extras(p) },
-              atualizado_em: agora,
-            })
-            .eq("id", e.id);
-          if (erro) erros.push(`atualizar ${p.origem_id}: ${erro.message}`);
-          else {
-            atualizados++;
-            ids.push(e.id);
-          }
-        } else {
-          const { data: novo, error: erro } = await banco
-            .from("produtos")
-            .insert({
-              fonte: "shopee",
-              origem_id: p.origem_id,
-              loja_id: p.loja_id,
-              titulo: p.titulo,
-              preco: p.preco,
-              preco_original: p.preco_original,
-              comissao_pct: p.comissao_pct,
-              comissao_valor: p.comissao_valor,
-              vendas: p.vendas_api,
-              avaliacao: p.avaliacao,
-              loja: p.loja,
-              nicho: nichoDe(p.palavra, p.titulo),
-              imagem_url: p.imagem_url,
-              link_produto: p.link_produto,
-              link_afiliado: p.link_afiliado,
-              dados_brutos: { origem: "api", vendas_fonte: "api", ...extras(p) },
-            })
-            .select("id")
-            .single();
-          if (erro || !novo) erros.push(`gravar ${p.origem_id}: ${erro?.message ?? "sem id"}`);
-          else {
-            novos++;
-            ids.push(novo.id);
-          }
+        const r = await gravarDaApi(banco, p, existentes.get(p.origem_id), {
+          nicho: nichoDe(p.palavra, p.titulo),
+          extras: { ...extras(p), palavra_garimpo: p.palavra },
+          origem: "api",
+        });
+        if ("erro" in r) erros.push(`gravar ${p.origem_id}: ${r.erro}`);
+        else {
+          if (r.novo) novos++;
+          else atualizados++;
+          ids.push(r.id);
         }
       }
     }

@@ -1,6 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { lerPrintProduto, type PrintLido } from "@/lib/gemini";
@@ -8,6 +9,10 @@ import { classificarNicho } from "@/lib/nichos";
 import { idsDoLink, Produto } from "@/lib/produto";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServidor } from "@/lib/supabase/server";
+import { ofertaDoItem, temApiShopee } from "@/lib/shopee/api";
+import { acharExistente, extrasDaApi, gravarDaApi } from "@/lib/shopee/executar";
+import { nichoDe, ofertaParaProduto } from "@/lib/shopee/garimpo";
+import { itemDoLink } from "@/lib/shopee/link";
 
 const TIPOS_IMAGEM = ["image/jpeg", "image/png", "image/webp"];
 
@@ -97,6 +102,45 @@ export async function salvarProduto(_anterior: EstadoSalvar, form: FormData): Pr
     return { erro: "Não consegui salvar. Tente de novo." };
   }
   redirect(`/produtos/${data.id}`);
+}
+
+// ---------- só o link da Shopee ----------
+
+/** `link` volta junto com o erro para o campo não ficar vazio. */
+export type EstadoLink = { erro?: string; link?: string };
+
+/** Cola o link (até o do "Compartilhar" do app) e a API de Afiliados traz o resto. */
+export async function adicionarPorLink(_anterior: EstadoLink, form: FormData): Promise<EstadoLink> {
+  const supabase = await exigirLogin();
+  const texto = String(form.get("link") ?? "").trim().slice(0, 2000);
+  if (!temApiShopee()) return { erro: "A API da Shopee não está configurada neste servidor.", link: texto };
+  const item = await itemDoLink(texto);
+  if ("erro" in item) return { erro: item.erro, link: texto };
+
+  let id: string;
+  try {
+    const oferta = await ofertaDoItem(item.itemId);
+    if (!oferta) {
+      return {
+        erro: "A Shopee não tem oferta de afiliado para esse produto (ele não paga comissão), ou o anúncio saiu do ar.",
+        link: texto,
+      };
+    }
+    const p = ofertaParaProduto(oferta);
+    const r = await gravarDaApi(supabase, p, await acharExistente(supabase, p.origem_id), {
+      nicho: nichoDe("", p.titulo),
+      extras: extrasDaApi(p),
+      origem: "link",
+    });
+    if ("erro" in r) throw new Error(r.erro);
+    id = r.id;
+  } catch (e) {
+    console.error("produto pelo link:", e instanceof Error ? e.message : e);
+    return { erro: "Não consegui buscar esse produto agora. Tente de novo em alguns segundos.", link: texto };
+  }
+  revalidatePath("/");
+  revalidatePath("/garimpo");
+  redirect(`/produtos/${id}`);
 }
 
 // ---------- importação por planilha ----------
