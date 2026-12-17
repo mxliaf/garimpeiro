@@ -76,7 +76,7 @@ export function FotosProduto({
     setLendo(true);
     setAviso("");
     try {
-      aplicar(await lerFotos(produtoId));
+      if (aplicar(await lerFotos(produtoId))) router.refresh(); // o botão do reserva leva a ficha nova
     } catch {
       setAviso("Falhou a conexão. Tente de novo.");
     } finally {

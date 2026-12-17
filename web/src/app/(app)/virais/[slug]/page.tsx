@@ -5,6 +5,7 @@ import { ArrowLeft, Eye, Flame, PlayCircle, ShoppingBag } from "lucide-react";
 import { Estudio } from "@/components/estudio";
 import type { Conteudo } from "@/lib/estudio/acoes";
 import { compacto } from "@/lib/formato";
+import { produtoParaReserva } from "@/lib/reserva";
 import { supabaseServidor } from "@/lib/supabase/server";
 import { buscaShopee, buscaTikTok, termos, type Viral } from "@/lib/virais";
 
@@ -114,7 +115,15 @@ async function Detalhe({ slug }: { slug: string }) {
         </div>
       </section>
 
-      <Estudio alvo={{ viralSlug: viral.slug }} historico={(historico ?? []) as Conteudo[]} />
+      <Estudio
+        alvo={{ viralSlug: viral.slug }}
+        historico={(historico ?? []) as Conteudo[]}
+        reserva={produtoParaReserva({
+          titulo: viral.nome_en ? `${viral.nome} (${viral.nome_en})` : viral.nome,
+          descricao: viral.descricao,
+          nicho: viral.nicho,
+        })}
+      />
 
       <section className="space-y-3">
         <h2 className="flex items-center gap-2 font-semibold">

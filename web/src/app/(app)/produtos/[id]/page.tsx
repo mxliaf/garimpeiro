@@ -9,10 +9,11 @@ import { SELOS } from "@/components/cartao-produto";
 import { Estudio } from "@/components/estudio";
 import { Favorito } from "@/components/favorito";
 import { FotosProduto } from "@/components/fotos-produto";
-import { fichaDe, fotosDoProduto } from "@/lib/estudio/ficha";
+import { detalhesDoProduto, fichaDe, fotosDoProduto } from "@/lib/estudio/ficha";
 import { sugestaoDe } from "@/lib/estudio/sugerir";
 import type { Conteudo } from "@/lib/estudio/acoes";
 import { compacto as inteiro, real } from "@/lib/formato";
+import { produtoParaReserva } from "@/lib/reserva";
 
 // O modo Caprichado do Gemini leva ~1 minuto; isto vale para as Server Actions da página.
 export const maxDuration = 300;
@@ -148,6 +149,7 @@ async function Produto({ id }: { id: string }) {
       <Estudio
         alvo={{ produtoId: p.id }}
         historico={(historico ?? []) as Conteudo[]}
+        reserva={produtoParaReserva({ ...p, detalhes: detalhesDoProduto(p.dados_brutos) }, fichaDe(p.dados_brutos))}
         ideia={ideiaVideo}
         sugestao={sugestaoDe(p.dados_brutos)}
       />

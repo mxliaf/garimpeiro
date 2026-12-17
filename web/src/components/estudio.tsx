@@ -18,8 +18,10 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { AbrirReserva } from "@/components/abrir-reserva";
 import { Copiar } from "@/components/copiar";
 import { dataHora } from "@/lib/formato";
+import { textoParaColar, type ProdutoReserva } from "@/lib/reserva";
 import {
   DESTINOS,
   ESTILOS,
@@ -57,6 +59,9 @@ const SUGESTOES_AJUSTE = [
 ];
 
 const MAX_REFERENCIAS = 3;
+
+/** Depois disso o Gemini deve estar lotado: sugere o reserva (o Rápido costuma levar uns 10 s; o Caprichado, 1 min). */
+const DEMOROU = { caprichado: 75, rapido: 30 } as const;
 
 /** Imagem de referência: reduz no navegador (até 1280 px, JPEG) para caber no envio. */
 async function paraReferencia(arquivo: File): Promise<string> {
@@ -104,11 +109,14 @@ function useCronometro(ativo: boolean) {
 export function Estudio({
   alvo,
   historico,
+  reserva,
   ideia,
   sugestao: sugestaoInicial,
 }: {
   alvo: { produtoId: string } | { viralSlug: string };
   historico: Conteudo[];
+  /** textos do produto para levar ao Garimpeiro reserva (Claude) */
+  reserva: ProdutoReserva;
   /** ideia de vídeo que veio da planilha: já entra no Pedido extra */
   ideia?: string;
   /** sugestão da IA já feita antes para este produto */
@@ -261,6 +269,16 @@ export function Estudio({
           <p className="text-sm text-zinc-500">O modo Caprichado leva por volta de 1 minuto. Pode deixar esta página aberta.</p>
         )}
         {erro && <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{erro}</p>}
+        <AbrirReserva
+          texto={textoParaColar(reserva, { tipo, estilo, destino, observacao })}
+          motivo={
+            erro
+              ? "Dá para fazer este pacote agora com o Claude."
+              : gerando && segundos >= DEMOROU[modo]
+                ? "Está demorando mais que o normal. Se preferir, faça com o Claude."
+                : undefined
+          }
+        />
       </div>
 
       {pacotes.map((c, i) =>
