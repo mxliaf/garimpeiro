@@ -149,7 +149,7 @@ async function Produto({ id }: { id: string }) {
       <Estudio
         alvo={{ produtoId: p.id }}
         historico={(historico ?? []) as Conteudo[]}
-        reserva={produtoParaReserva({ ...p, detalhes: detalhesDoProduto(p.dados_brutos) }, fichaDe(p.dados_brutos))}
+        reserva={{ id: p.id, ...produtoParaReserva({ ...p, detalhes: detalhesDoProduto(p.dados_brutos) }, fichaDe(p.dados_brutos)) }}
         ideia={ideiaVideo}
         sugestao={sugestaoDe(p.dados_brutos)}
       />

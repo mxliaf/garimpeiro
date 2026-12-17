@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { URL_RESERVA } from "@/lib/reserva";
 
@@ -47,10 +48,13 @@ export function AbrirReserva({ texto, motivo }: { texto: string; motivo?: string
     >
       <p aria-live="polite">
         {copiado === texto
-          ? "Copiado! No reserva, cole no campo Texto do anúncio e junte as fotos."
+          ? "Copiado! No reserva, é só colar."
           : falhou
             ? "Não consegui copiar. Toque de novo ou copie os textos do produto à mão."
-            : (motivo ?? "Gemini lotado? O reserva faz o mesmo pacote com o Claude.")}
+            : (motivo ?? "Gemini lotado? O reserva faz o mesmo pacote com o Claude.")}{" "}
+        <Link href="/conectar-claude" className="whitespace-nowrap underline hover:text-zinc-900">
+          Trazer as fotos sozinho
+        </Link>
       </p>
       <a
         href={URL_RESERVA}

@@ -8,7 +8,8 @@ import type { DadosProduto } from "@/lib/estudio/instrucoes";
 export const URL_RESERVA = "https://claude.ai/artifact/4AEBb2EE6zYdqJ4JStCa7o";
 export const MARCA_RESERVA = "[GARIMPEIRO]";
 
-export type ProdutoReserva = { nome: string; texto: string };
+/** `id`: com o conector ligado, o reserva busca as fotos por ele. */
+export type ProdutoReserva = { nome: string; texto: string; id?: string };
 
 /** Textos do produto que o reserva precisa. O preço fica de fora: ele nunca entra no vídeo. */
 export function produtoParaReserva(p: DadosProduto, ficha?: { texto: string; frase_en: string } | null): ProdutoReserva {
@@ -33,6 +34,7 @@ export function textoParaColar(p: ProdutoReserva, o: { tipo: string; estilo: str
   return [
     MARCA_RESERVA,
     `Nome: ${p.nome.replace(/\s+/g, " ")}`,
+    p.id ? `Produto: app:${p.id}` : null,
     `Tipo: ${o.tipo}`,
     `Estilo: ${o.estilo}`,
     `Destino: ${o.destino}`,

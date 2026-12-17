@@ -46,6 +46,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Tudo, menos arquivos estáticos, a rota da extensão e as tarefas agendadas (que usam token próprio).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|api/capture|api/cron|.*\\.(?:png|jpg|jpeg|svg|webp|ico)$).*)"],
+  // Tudo, menos arquivos estáticos, a rota da extensão, o conector do Claude e as tarefas agendadas (que usam chave própria).
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|api/capture|api/cron|api/mcp|\\.well-known|.*\\.(?:png|jpg|jpeg|svg|webp|ico)$).*)"],
 };
