@@ -61,8 +61,13 @@ async function Conteudo() {
   const linhas = (data ?? []) as Linha[];
   const potencialDe = (l: Linha) => Number(l.dados_brutos?.potencial ?? 0) || (l.comissao_valor ?? 0) * (l.vendas ?? 0);
 
-  const conferir = linhas
-    .filter((l) => l.afiliados == null)
+  // campeões de venda de rodadas antigas: quase sempre já têm afiliados demais, não vale conferir
+  const teto = guardado.config.vendasMax;
+  const campeao = (l: Linha) => teto > 0 && Number(l.dados_brutos?.vendas_api ?? 0) > teto;
+  const esperando = linhas.filter((l) => l.afiliados == null);
+  const campeoes = esperando.filter(campeao).length;
+  const conferir = esperando
+    .filter((l) => !campeao(l))
     .sort((a, b) => potencialDe(b) - potencialDe(a))
     .slice(0, 40);
   const aprovados = linhas
@@ -99,6 +104,7 @@ async function Conteudo() {
           <p className="text-sm text-zinc-500">
             Os melhores do garimpo primeiro. Toque em &ldquo;Abrir na Shopee&rdquo;, tire print da parte com &ldquo;Afiliados promoveram&rdquo; e mande aqui.
             Produto com mais afiliados que vendas sai da lista sozinho.
+            {campeoes > 0 && ` Escondi ${campeoes} campeões de venda (mais de ${teto.toLocaleString("pt-BR")} vendas recentes), que já têm afiliados demais.`}
           </p>
         </div>
         {conferir.length === 0 ? (

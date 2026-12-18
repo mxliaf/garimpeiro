@@ -21,7 +21,7 @@ export function PainelGarimpo({ config, temApi }: { config: ConfigGarimpo; temAp
         <label className="block space-y-1">
           <span className="text-sm font-medium">O que buscar (uma por linha)</span>
           <textarea name="palavras" rows={6} defaultValue={config.palavras.join("\n")} className={estiloCampo} />
-          <span className="text-xs text-zinc-500">Para cada uma, o app olha os mais vendidos e as maiores comissões da Shopee.</span>
+          <span className="text-xs text-zinc-500">Para cada uma, o app olha 300 produtos da Shopee e pula os campeões de venda, que já têm afiliados demais.</span>
         </label>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -30,6 +30,9 @@ export function PainelGarimpo({ config, temApi }: { config: ConfigGarimpo; temAp
             </Campo>
             <Campo rotulo="Vendas mínimas">
               <input name="vendasMin" inputMode="numeric" defaultValue={numero(config.vendasMin)} className={estiloCampo} />
+            </Campo>
+            <Campo rotulo="Vendas máximas">
+              <input name="vendasMax" inputMode="numeric" defaultValue={numero(config.vendasMax)} placeholder="sem teto" className={estiloCampo} />
             </Campo>
             <Campo rotulo="Nota mínima">
               <input name="notaMin" inputMode="decimal" defaultValue={numero(config.notaMin)} className={estiloCampo} />
@@ -62,7 +65,7 @@ export function PainelGarimpo({ config, temApi }: { config: ConfigGarimpo; temAp
           className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
         >
           {rodando ? <LoaderCircle className="size-4 animate-spin" /> : <Pickaxe className="size-4" />}
-          {rodando ? "Garimpando… (leva até 1 minuto)" : "Garimpar agora"}
+          {rodando ? "Garimpando… (leva até 2 minutos)" : "Garimpar agora"}
         </button>
         <button
           name="acao"

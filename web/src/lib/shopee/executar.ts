@@ -63,12 +63,13 @@ async function emFila<T>(tarefas: (() => Promise<T>)[], n: number): Promise<T[]>
   return saida;
 }
 
-// Para cada palavra: as 2 primeiras páginas dos mais vendidos e a 1ª das maiores comissões.
-const BUSCAS: [OrdemApi, number][] = [
-  [2, 1],
-  [2, 2],
-  [5, 1],
-];
+/**
+ * Para cada palavra: as páginas 1 a 6 dos mais vendidos (300 produtos).
+ * As primeiras trazem os campeões (milhares de vendas, centenas de afiliados): o teto de vendas tira esses,
+ * e o que sobra é a faixa do meio, que vende bem mas ainda tem pouca gente divulgando.
+ * "Maiores comissões" ficou de fora: quase tudo ali tem 0 venda e muito afiliado atrás da comissão.
+ */
+const BUSCAS: [OrdemApi, number][] = [1, 2, 3, 4, 5, 6].map((pagina) => [2, pagina]);
 
 type Existente = {
   id: string;
@@ -174,7 +175,7 @@ export async function executarGarimpo(banco: SupabaseClient, config: ConfigGarim
       }
     }),
   );
-  const resultados = await emFila(tarefas, 3);
+  const resultados = await emFila(tarefas, 4);
 
   // 2. filtrar e escolher os melhores de cada palavra
   const escolhidos = new Map<string, ProdutoDaApi & { palavra: string }>();

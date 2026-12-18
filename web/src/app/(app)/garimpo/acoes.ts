@@ -21,6 +21,7 @@ export async function garimpar(_anterior: EstadoGarimpo, form: FormData): Promis
     palavras: form.get("palavras"),
     comissaoMin: form.get("comissaoMin"),
     vendasMin: form.get("vendasMin"),
+    vendasMax: form.get("vendasMax"),
     notaMin: form.get("notaMin"),
     precoMin: form.get("precoMin"),
     precoMax: form.get("precoMax"),

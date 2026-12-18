@@ -49,10 +49,15 @@ const num = (min: number, max: number, padrao: number) => z.preprocess((v) => le
 const numOpcional = (min: number, max: number) =>
   z.preprocess((v) => lerNumero(v), z.number().min(min).max(max).optional());
 
+/** Acima disso o produto quase sempre já tem mais de 200 afiliados (os mais vendidos de cada busca). */
+export const VENDAS_MAX_PADRAO = 1000;
+
 export const ConfigGarimpo = z.object({
   palavras: lista(20, 60).refine((xs) => xs.length > 0, "Escreva pelo menos uma palavra para buscar."),
   comissaoMin: num(0, 100, 10),
   vendasMin: num(0, 10_000_000, 50),
+  /** Teto de vendas recentes: os campeões de venda já têm centenas de afiliados. 0 = sem teto. */
+  vendasMax: num(0, 10_000_000, VENDAS_MAX_PADRAO),
   notaMin: num(0, 5, 4.5),
   precoMin: numOpcional(0, 100_000),
   precoMax: numOpcional(0, 100_000),
@@ -66,6 +71,7 @@ export const CONFIG_PADRAO: ConfigGarimpo = {
   palavras: ["vestido feminino", "conjunto feminino", "sandália salto", "scarpin", "macacão feminino", "saia midi"],
   comissaoMin: 10,
   vendasMin: 50,
+  vendasMax: VENDAS_MAX_PADRAO,
   notaMin: 4.5,
   precoMin: undefined,
   precoMax: undefined,
@@ -116,6 +122,7 @@ export function motivoFora(p: ProdutoDaApi, c: ConfigGarimpo): string | null {
   if (proibida) return `tem "${proibida}" no nome`;
   if ((p.comissao_pct ?? 0) < c.comissaoMin) return "comissão baixa";
   if ((p.vendas_api ?? 0) < c.vendasMin) return "poucas vendas";
+  if (c.vendasMax > 0 && (p.vendas_api ?? 0) > c.vendasMax) return "vendas demais (muitos afiliados)";
   if (c.notaMin > 0 && (p.avaliacao ?? 0) < c.notaMin) return "nota baixa";
   if (c.precoMin != null && (p.preco ?? 0) < c.precoMin) return "preço abaixo do mínimo";
   if (c.precoMax != null && c.precoMax > 0 && (p.preco ?? Infinity) > c.precoMax) return "preço acima do máximo";
